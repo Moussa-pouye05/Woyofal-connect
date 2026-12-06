@@ -7,15 +7,9 @@ import {
   Text,
   View,
 } from 'react-native';
-import IconBackspace from '../../assets/icon-backspace.svg';
+import NumericKeypad from '../components/NumericKeypad';
 
 const logoDark = require('../../assets/logo-dark.png');
-
-const DIGIT_ROWS = [
-  ['1', '2', '3'],
-  ['4', '5', '6'],
-  ['7', '8', '9'],
-];
 
 /**
  * Écran Connexion · Saisie du code secret (Figma 374:11989 — 390×844)
@@ -136,66 +130,13 @@ export default function LoginScreen({
         </View>
       </View>
 
-      {/* Clavier 4×3 fidèle à Figma 374:11996 */}
-      <View style={styles.keypad}>
-        {DIGIT_ROWS.map((row, rowIdx) => (
-          <View key={rowIdx} style={styles.keypadRow}>
-            {row.map((digit) => (
-              <Pressable
-                key={digit}
-                onPress={() => handleDigit(digit)}
-                style={({ pressed }) => [
-                  styles.digitKey,
-                  pressed && styles.digitKeyPressed,
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel={`Chiffre ${digit}`}
-              >
-                <Text style={styles.digitText}>{digit}</Text>
-              </Pressable>
-            ))}
-          </View>
-        ))}
-
-        {/* Dernière rangée : OUBLIÉ ? · 0 · Supprimer */}
-        <View style={styles.keypadRow}>
-          <Pressable
-            onPress={onForgotPassword}
-            style={({ pressed }) => [
-              styles.forgotKey,
-              pressed && styles.digitKeyPressed,
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel="Code oublié"
-          >
-            <Text style={styles.forgotKeyText}>OUBLIÉ ?</Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() => handleDigit('0')}
-            style={({ pressed }) => [
-              styles.digitKey,
-              pressed && styles.digitKeyPressed,
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel="Chiffre 0"
-          >
-            <Text style={styles.digitText}>0</Text>
-          </Pressable>
-
-          <Pressable
-            onPress={handleBackspace}
-            style={({ pressed }) => [
-              styles.backspaceKey,
-              pressed && styles.digitKeyPressed,
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel="Effacer"
-          >
-            <IconBackspace width={78} height={52} />
-          </Pressable>
-        </View>
-      </View>
+      {/* Clavier numérique partagé (identique à la page Inscription) */}
+      <NumericKeypad
+        onDigit={handleDigit}
+        onBackspace={handleBackspace}
+        leftActionLabel="OUBLIÉ ?"
+        onLeftAction={onForgotPassword}
+      />
 
       {/* Lien Code oublié ? en bas */}
       <Pressable
@@ -281,65 +222,6 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     color: '#dc2626',
     textAlign: 'center',
-  },
-  keypad: {
-    width: '100%',
-    maxWidth: 320,
-    gap: 12,
-  },
-  keypadRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  digitKey: {
-    flex: 1,
-    height: 60,
-    borderRadius: 16,
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: '#d9e2ef',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  digitKeyPressed: {
-    backgroundColor: '#e8f0fe',
-    transform: [{ scale: 0.97 }],
-  },
-  digitText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontWeight: '700',
-    fontSize: 26,
-    color: '#0a2463',
-    fontVariant: ['tabular-nums'],
-  },
-  forgotKey: {
-    flex: 1,
-    height: 60,
-    borderRadius: 16,
-    backgroundColor: 'transparent',
-    borderWidth: 1.2,
-    borderStyle: 'dashed',
-    borderColor: '#cbd5e1',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 4,
-  },
-  forgotKeyText: {
-    fontFamily: 'PlusJakartaSans_500Medium',
-    fontWeight: '500',
-    fontSize: 14,
-    color: '#3b506a',
-    textAlign: 'center',
-  },
-  backspaceKey: {
-    flex: 1,
-    height: 60,
-    borderRadius: 16,
-    backgroundColor: '#eef2f6',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   bottomLinkBtn: {
     minHeight: 32,

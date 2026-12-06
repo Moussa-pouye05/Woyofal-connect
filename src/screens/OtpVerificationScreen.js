@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
+  AppState,
   Easing,
   Image,
   Platform,
@@ -15,19 +16,37 @@ import { formatSenegalPhone } from '../utils/formatters';
 
 const logoDark = require('../../assets/logo-dark.png');
 
-const OTP_TTL_SECONDS = 45;
+export const OTP_RESEND_COOLDOWN_SECONDS = 45;
+export const OTP_EXPIRATION_SECONDS = 5 * 60; // 5 minutes de validité réelle du code reçu
+const MAX_OTP_ATTEMPTS = 5;
 const SMS_BANNER_AUTO_HIDE_MS = 5000;
+
+function computeSecondsLeft(targetTimestamp) {
+  if (!targetTimestamp) return 0;
+  return Math.max(0, Math.ceil((targetTimestamp - Date.now()) / 1000));
+}
 
 /**
  * Étape 2 — Vérification du téléphone / saisie OTP (Figma 374:12295 — 390×844)
- * - Utilise le clavier compact existant (NumericKeypad) et le numéro saisi (+221).
- * - La bannière PNG du message OTP est en position: 'absolute' (overlay flottant en haut,
- *   marges latérales 16 px, zIndex supérieur) : elle n'occupe aucune place dans le flux normal.
+ * - Délai de 45 s (resendAvailableAt) : uniquement le délai avant de pouvoir renvoyer un SMS
+ *   si l'utilisateur ne l'a pas reçu (le code reçu reste valide après 45 s).
+ * - Expiration réelle du code (otpExpiresAt, 5 min) : si l'utilisateur quitte l'app et revient
+ *   après expiration, ou saisit un ancien code remplacé, le système l'informe que le code a expiré.
+ * - La bannière du message OTP reste en position: 'absolute' (compacte, 0 espace dans le flux).
  * - Tout l'écran tient strictement dans la hauteur visible (sans scroll).
  */
 export default function OtpVerificationScreen({
   phoneDigits,
   expectedCode = '4829',
+  previousCodes = [],
+  resendAvailableAt,
+  otpExpiresAt,
+  otpSendNonce = 0,
+  initialShowSmsBanner = true,
+  initialExpiredReason = '',
+  failedAttempts = 0,
+  onFailedAttempt,
+  onInvalidateOtp,
   onVerified,
   onEditPhone,
   onResendCode,
@@ -35,20 +54,95 @@ export default function OtpVerificationScreen({
   bottomInset = 0,
 }) {
   const [code, setCode] = useState('');
-  const [secondsLeft, setSecondsLeft] = useState(OTP_TTL_SECONDS);
-  const [errorMessage, setErrorMessage] = useState('');
-  const [smsVisible, setSmsVisible] = useState(true);
-  const [smsTrigger, setSmsTrigger] = useState(0);
+  const [resendSecondsLeft, setResendSecondsLeft] = useState(() =>
+    computeSecondsLeft(resendAvailableAt)
+  );
+  const [isExpired, setIsExpired] = useState(
+    () => !otpExpiresAt || Date.now() >= otpExpiresAt
+  );
+  const [errorMessage, setErrorMessage] = useState(() => {
+    if (initialExpiredReason) return initialExpiredReason;
+    if (!otpExpiresAt || Date.now() >= otpExpiresAt) {
+      return 'Ce code de vérification a expiré. Veuillez recevoir un nouveau code.';
+    }
+    return '';
+  });
+  const [smsVisible, setSmsVisible] = useState(
+    () => initialShowSmsBanner && Boolean(otpExpiresAt) && Date.now() < otpExpiresAt
+  );
 
   const smsTranslateY = useRef(new Animated.Value(-110)).current;
   const smsOpacity = useRef(new Animated.Value(0)).current;
 
   const isComplete = code.length === 4;
-  const isExpired = secondsLeft === 0;
 
-  // Animation de la bannière SMS PNG flottante (hors flux, aucun impact sur la mise en page)
+  // Synchronise les délais quand un nouveau code est envoyé (otpSendNonce)
   useEffect(() => {
-    if (smsVisible) {
+    const nextResendLeft = computeSecondsLeft(resendAvailableAt);
+    const expiredNow = !otpExpiresAt || Date.now() >= otpExpiresAt;
+
+    setResendSecondsLeft(nextResendLeft);
+    setIsExpired(expiredNow);
+
+    if (expiredNow) {
+      setSmsVisible(false);
+      setErrorMessage((prev) =>
+        prev || 'Ce code de vérification a expiré. Veuillez recevoir un nouveau code.'
+      );
+    } else if (otpSendNonce > 0) {
+      setCode('');
+      setErrorMessage('');
+      setSmsVisible(true);
+    }
+  }, [resendAvailableAt, otpExpiresAt, otpSendNonce]);
+
+  // Minuteur temps réel (délai de renvoi 45 s + expiration réelle 5 min) + retour d'arrière-plan
+  useEffect(() => {
+    const syncTimers = () => {
+      const nextResendLeft = computeSecondsLeft(resendAvailableAt);
+      const expiredNow = !otpExpiresAt || Date.now() >= otpExpiresAt;
+
+      setResendSecondsLeft(nextResendLeft);
+      setIsExpired(expiredNow);
+
+      if (expiredNow) {
+        setSmsVisible(false);
+        setErrorMessage((prev) =>
+          prev || 'Ce code de vérification a expiré. Veuillez recevoir un nouveau code.'
+        );
+      }
+    };
+
+    syncTimers();
+
+    const intervalId = setInterval(syncTimers, 1000);
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        syncTimers();
+      }
+    });
+
+    const handleVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        syncTimers();
+      }
+    };
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibility);
+    }
+
+    return () => {
+      clearInterval(intervalId);
+      appStateSub?.remove?.();
+      if (Platform.OS === 'web' && typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibility);
+      }
+    };
+  }, [resendAvailableAt, otpExpiresAt]);
+
+  // Animation de la bannière SMS flottante (hors flux, aucun impact sur la mise en page)
+  useEffect(() => {
+    if (smsVisible && !isExpired) {
       Animated.parallel([
         Animated.timing(smsTranslateY, {
           toValue: 0,
@@ -89,41 +183,68 @@ export default function OtpVerificationScreen({
     ]).start();
 
     return undefined;
-  }, [smsVisible, smsTrigger, smsTranslateY, smsOpacity]);
-
-  // Minuteur d'expiration / renvoi du code OTP
-  useEffect(() => {
-    if (secondsLeft <= 0) return undefined;
-    const id = setInterval(() => {
-      setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
-    return () => clearInterval(id);
-  }, [secondsLeft]);
+  }, [smsVisible, otpSendNonce, isExpired, smsTranslateY, smsOpacity]);
 
   const handleDigit = (d) => {
-    setErrorMessage('');
+    if (!isExpired) {
+      setErrorMessage('');
+    }
     setCode((prev) => (prev.length < 4 ? prev + d : prev));
   };
 
   const handleBackspace = () => {
-    setErrorMessage('');
+    if (!isExpired) {
+      setErrorMessage('');
+    }
     setCode((prev) => prev.slice(0, -1));
   };
 
   const handleVerify = () => {
     if (!isComplete) return;
 
-    if (isExpired) {
+    // Vérifie l'expiration réelle du code (5 min ou invalidation après 5 essais), PAS le délai de renvoi 45 s
+    if (!otpExpiresAt || Date.now() >= otpExpiresAt) {
+      setIsExpired(true);
+      setResendSecondsLeft(0);
+      setSmsVisible(false);
       setErrorMessage(
-        'Ce code a expiré. Appuyez sur « Renvoyer le code » pour en recevoir un nouveau.'
+        'Ce code est expiré. Appuyez sur « Renvoyer le code » pour en recevoir un autre.'
       );
       return;
     }
 
-    if (code !== expectedCode) {
+    // L'utilisateur saisit un ancien code remplacé après un renvoi
+    if (previousCodes.includes(code) && code !== expectedCode) {
       setErrorMessage(
-        'Code invalide. Vérifiez les 4 chiffres reçus par SMS ou renvoyez le code.'
+        'Cet ancien code est expiré. Veuillez saisir le nouveau code reçu par SMS.'
       );
+      setCode('');
+      return;
+    }
+
+    if (code !== expectedCode) {
+      const nextAttempts = failedAttempts + 1;
+      onFailedAttempt?.(nextAttempts);
+
+      if (nextAttempts >= MAX_OTP_ATTEMPTS) {
+        onInvalidateOtp?.();
+        setIsExpired(true);
+        setResendSecondsLeft(0);
+        setSmsVisible(false);
+        setCode('');
+        setErrorMessage(
+          'Trop de tentatives erronées. Ce code est expiré, veuillez recevoir un autre code.'
+        );
+        return;
+      }
+
+      const remainingTries = MAX_OTP_ATTEMPTS - nextAttempts;
+      setErrorMessage(
+        remainingTries <= 2
+          ? `Code invalide (${remainingTries} essai${remainingTries > 1 ? 's' : ''} restant${remainingTries > 1 ? 's' : ''}).`
+          : 'Code invalide. Vérifiez les 4 chiffres reçus par SMS ou renvoyez le code.'
+      );
+      setCode('');
       return;
     }
 
@@ -132,13 +253,11 @@ export default function OtpVerificationScreen({
   };
 
   const handleResend = () => {
-    if (secondsLeft > 0) return;
+    // Autorisé dès la fin des 45 s OU immédiatement si le code est expiré
+    if (!isExpired && computeSecondsLeft(resendAvailableAt) > 0) return;
     setCode('');
     setErrorMessage('');
-    setSecondsLeft(OTP_TTL_SECONDS);
     onResendCode();
-    setSmsVisible(true);
-    setSmsTrigger((n) => n + 1);
   };
 
   // Support clavier physique sur Web
@@ -158,7 +277,8 @@ export default function OtpVerificationScreen({
   });
 
   const formattedPhone = `+221 ${formatSenegalPhone(phoneDigits)}`;
-  const timerFormatted = `0:${String(secondsLeft).padStart(2, '0')}`;
+  const canResend = isExpired || resendSecondsLeft <= 0;
+  const timerFormatted = `0:${String(resendSecondsLeft).padStart(2, '0')}`;
 
   return (
     <View
@@ -204,7 +324,7 @@ export default function OtpVerificationScreen({
         >
           {[0, 1, 2, 3].map((idx) => {
             const char = code[idx] || '';
-            const isActive = idx === code.length && !errorMessage;
+            const isActive = idx === code.length && !errorMessage && !isExpired;
             return (
               <View
                 key={idx}
@@ -212,7 +332,7 @@ export default function OtpVerificationScreen({
                   styles.otpBox,
                   char && styles.otpBoxFilled,
                   isActive && styles.otpBoxActive,
-                  errorMessage && styles.otpBoxError,
+                  (errorMessage || isExpired) && styles.otpBoxError,
                 ]}
               >
                 <Text style={styles.otpDigit}>{char}</Text>
@@ -249,28 +369,37 @@ export default function OtpVerificationScreen({
         </Pressable>
 
         <View style={styles.resendBlock}>
-          <Text style={styles.resendPrompt}>Vous n’avez pas reçu le code ?</Text>
+          <Text style={styles.resendPrompt}>
+            {isExpired
+              ? 'Code expiré ?'
+              : 'Vous n’avez pas reçu le code ?'}
+          </Text>
           <Pressable
             onPress={handleResend}
-            disabled={secondsLeft > 0}
+            disabled={!canResend}
             style={styles.resendBtn}
             accessibilityRole="button"
-            accessibilityState={{ disabled: secondsLeft > 0 }}
+            accessibilityState={{ disabled: !canResend }}
             accessibilityLabel={
-              secondsLeft > 0
+              !canResend
                 ? `Renvoyer le code dans ${timerFormatted}`
-                : 'Renvoyer le code'
+                : isExpired
+                  ? 'Recevoir un autre code'
+                  : 'Renvoyer le code'
             }
           >
             <Text
               style={[
                 styles.resendLink,
-                secondsLeft > 0 && styles.resendLinkWaiting,
+                !canResend && styles.resendLinkWaiting,
+                isExpired && styles.resendLinkExpired,
               ]}
             >
-              {secondsLeft > 0
+              {!canResend
                 ? `Renvoyer le code (${timerFormatted})`
-                : 'Renvoyer le code'}
+                : isExpired
+                  ? 'Renvoyer un nouveau code'
+                  : 'Renvoyer le code'}
             </Text>
           </Pressable>
         </View>
@@ -278,7 +407,7 @@ export default function OtpVerificationScreen({
 
       {/* Overlay flottant du message OTP en position: 'absolute' (compact, 0 espace dans le flux) */}
       <Animated.View
-        pointerEvents={smsVisible ? 'auto' : 'none'}
+        pointerEvents={smsVisible && !isExpired ? 'auto' : 'none'}
         style={[
           styles.smsFloatingWrap,
           {
@@ -290,6 +419,7 @@ export default function OtpVerificationScreen({
       >
         <Pressable
           onPress={() => {
+            if (isExpired) return;
             setErrorMessage('');
             setCode(expectedCode);
             setSmsVisible(false);
@@ -347,7 +477,7 @@ const styles = StyleSheet.create({
   },
   brandBlock: {
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 14,
   },
   logoImage: {
     width: 102,
@@ -355,7 +485,7 @@ const styles = StyleSheet.create({
     transform: [{ rotate: '2.39deg' }],
   },
   brandName: {
-    marginTop: 12,
+    marginTop: 10,
     fontFamily: 'PlusJakartaSans_700Bold',
     fontWeight: '700',
     fontSize: 18,
@@ -366,7 +496,7 @@ const styles = StyleSheet.create({
   headerBlock: {
     width: '100%',
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: 16,
   },
   title: {
     fontFamily: 'PlusJakartaSans_700Bold',
@@ -439,8 +569,8 @@ const styles = StyleSheet.create({
   errorBanner: {
     width: '100%',
     maxWidth: 328,
-    marginTop: 12,
-    paddingVertical: 8,
+    marginTop: 10,
+    paddingVertical: 7,
     paddingHorizontal: 12,
     borderRadius: 10,
     backgroundColor: '#fef2f2',
@@ -448,16 +578,17 @@ const styles = StyleSheet.create({
     borderColor: '#fecaca',
   },
   errorText: {
-    fontFamily: 'PlusJakartaSans_400Regular',
-    fontSize: 12.5,
-    lineHeight: 17,
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontWeight: '500',
+    fontSize: 12,
+    lineHeight: 16,
     color: '#dc2626',
     textAlign: 'center',
   },
   bottomSection: {
     width: '100%',
     alignItems: 'center',
-    gap: 14,
+    gap: 12,
   },
   ctaButton: {
     width: '100%',
@@ -507,6 +638,11 @@ const styles = StyleSheet.create({
   },
   resendLinkWaiting: {
     opacity: 0.85,
+  },
+  resendLinkExpired: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontWeight: '700',
+    textDecorationLine: 'underline',
   },
 
   // Bannière OTP en position absolue (marges 16 px, hauteur compacte <= 68 px, aucun débordement)

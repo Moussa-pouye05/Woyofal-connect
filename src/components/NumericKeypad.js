@@ -12,7 +12,12 @@ const ROWS = [
  * Clavier numérique compact WoyofalConnect
  * Touches confortables (hauteur 52 px >= 48 px), padding interne réduit et espacement 8 px.
  */
-export default function NumericKeypad({ onDigit, onBackspace }) {
+export default function NumericKeypad({
+  onDigit,
+  onBackspace,
+  leftActionLabel,
+  onLeftAction,
+}) {
   return (
     <View style={styles.keypad}>
       {ROWS.map((row, rowIndex) => (
@@ -35,7 +40,22 @@ export default function NumericKeypad({ onDigit, onBackspace }) {
       ))}
 
       <View style={styles.row}>
-        <View style={styles.emptySlot} accessibilityElementsHidden />
+        {leftActionLabel ? (
+          <Pressable
+            onPress={onLeftAction}
+            style={({ pressed }) => [
+              styles.emptySlot,
+              styles.leftActionSlot,
+              pressed && styles.keyPressed,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={leftActionLabel}
+          >
+            <Text style={styles.leftActionText}>{leftActionLabel}</Text>
+          </Pressable>
+        ) : (
+          <View style={styles.emptySlot} accessibilityElementsHidden />
+        )}
 
         <Pressable
           onPress={() => onDigit('0')}
@@ -105,6 +125,18 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderStyle: 'dashed',
     borderColor: '#d9e2ef',
+  },
+  leftActionSlot: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  leftActionText: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontWeight: '500',
+    fontSize: 13,
+    color: '#3b506a',
+    textAlign: 'center',
   },
   backspaceWrap: {
     flex: 1,

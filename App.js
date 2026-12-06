@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Platform,
@@ -50,11 +50,28 @@ import ChangePasswordScreen from './src/screens/ChangePasswordScreen';
 import MeterInfoScreen from './src/screens/MeterInfoScreen';
 import LoginScreen from './src/screens/LoginScreen';
 import NotificationsScreen from './src/screens/NotificationsScreen';
+import {
+  clearPersistedState,
+  loadPersistedState,
+  savePersistedState,
+} from './src/utils/authStorage';
 
 const STEP_DELAYS_MS = [350, 650, 650];
 const PRESENTATION_TRANSITION_DELAY_MS = 900;
 const PAYMENT_PROCESSING_DELAY_MS = 3000;
 const DEFAULT_OTP_CODE = '4829';
+const OTP_RESEND_COOLDOWN_MS = 45 * 1000; // 45 s avant de pouvoir renvoyer un SMS non reçu
+const OTP_EXPIRATION_MS = 5 * 60 * 1000; // 5 min de validité réelle du code OTP reçu
+const SECRET_SESSION_TTL_MS = 10 * 60 * 1000;
+
+function generateNextOtpCode(currentCode, previousCodes = []) {
+  const excluded = new Set([currentCode, ...previousCodes]);
+  for (let i = 0; i < 30; i += 1) {
+    const candidate = String(Math.floor(1000 + Math.random() * 9000));
+    if (!excluded.has(candidate)) return candidate;
+  }
+  return String(Math.floor(1000 + Math.random() * 9000));
+}
 
 const PAYMENT_LABELS = {
   wave: 'Wave',
@@ -141,20 +158,26 @@ function MainApp() {
   const { width } = useWindowDimensions();
   const isWebDesktop = Platform.OS === 'web' && width >= 520;
 
-  // Parcours complet :
-  // 'splash' -> 'presentation' -> 'register_phone' -> 'register_otp' -> 'register_secret'
-  // -> 'add_meter' -> 'home' -> 'recharge' -> 'wave_unlock' -> 'wave_pay' -> 'recharge_success' | 'recharge_error'
+  // Parcours complet + persistance entre redémarrages
+  const [isHydrated, setIsHydrated] = useState(false);
+  const [splashDone, setSplashDone] = useState(false);
   const [route, setRoute] = useState('splash');
   const [splashStep, setSplashStep] = useState(1);
   const [splashRunId, setSplashRunId] = useState(0);
 
-  // État du parcours d'inscription
+  // État du parcours d'inscription / connexion / OTP persistant
+  const [accountCreated, setAccountCreated] = useState(false);
   const [phoneDigits, setPhoneDigits] = useState('');
   const [expectedOtp, setExpectedOtp] = useState(DEFAULT_OTP_CODE);
   const [otpVerified, setOtpVerified] = useState(false);
+  const [pendingOtpSession, setPendingOtpSession] = useState(null);
+  const [otpSendNonce, setOtpSendNonce] = useState(0);
+  const [otpInitialShowSms, setOtpInitialShowSms] = useState(true);
+  const [otpInitialExpiredReason, setOtpInitialExpiredReason] = useState('');
   const [existingNumbers, setExistingNumbers] = useState(['770000000']);
   const [hasSeenInitialAddMeter, setHasSeenInitialAddMeter] = useState(false);
   const [addMeterReturnToHome, setAddMeterReturnToHome] = useState(false);
+  const hasHydratedRef = useRef(false);
 
   // État des compteurs, recharges, reçus et crédit d'urgence
   const [meters, setMeters] = useState([]);
@@ -176,12 +199,105 @@ function MainApp() {
   const [notifications, setNotifications] = useState(createInitialNotifications);
   const [rechargeMeterOverride, setRechargeMeterOverride] = useState(null);
 
+  // 1) Restauration de l'état persistant au lancement de l'application
+  useEffect(() => {
+    let active = true;
+    loadPersistedState().then((saved) => {
+      if (!active) return;
+      if (saved) {
+        if (typeof saved.accountCreated === 'boolean') {
+          setAccountCreated(saved.accountCreated);
+        }
+        if (typeof saved.phoneDigits === 'string') {
+          setPhoneDigits(saved.phoneDigits);
+        }
+        if (typeof saved.userPassword === 'string') {
+          setUserPassword(saved.userPassword);
+        }
+        if (Array.isArray(saved.existingNumbers) && saved.existingNumbers.length > 0) {
+          setExistingNumbers(saved.existingNumbers);
+        }
+        if (typeof saved.hasSeenInitialAddMeter === 'boolean') {
+          setHasSeenInitialAddMeter(saved.hasSeenInitialAddMeter);
+        }
+        if (typeof saved.biometricEnabled === 'boolean') {
+          setBiometricEnabled(saved.biometricEnabled);
+        }
+        if (typeof saved.passwordUpdatedLabel === 'string') {
+          setPasswordUpdatedLabel(saved.passwordUpdatedLabel);
+        }
+        if (Array.isArray(saved.meters)) {
+          setMeters(saved.meters);
+        }
+        if (saved.selectedMeterId) {
+          setSelectedMeterId(saved.selectedMeterId);
+        }
+        if (Array.isArray(saved.transactions)) {
+          setTransactions(saved.transactions);
+        }
+        if (Array.isArray(saved.notifications) && saved.notifications.length > 0) {
+          setNotifications(saved.notifications);
+        }
+        if (saved.pendingOtpSession && typeof saved.pendingOtpSession === 'object') {
+          setPendingOtpSession(saved.pendingOtpSession);
+          if (saved.pendingOtpSession.phoneDigits) {
+            setPhoneDigits(saved.pendingOtpSession.phoneDigits);
+          }
+          if (saved.pendingOtpSession.otpCode) {
+            setExpectedOtp(saved.pendingOtpSession.otpCode);
+          }
+          setOtpVerified(Boolean(saved.pendingOtpSession.otpVerified));
+        }
+      }
+      hasHydratedRef.current = true;
+      setIsHydrated(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // 2) Sauvegarde continue dès que l'état persistant évolue
+  useEffect(() => {
+    if (!isHydrated || !hasHydratedRef.current) return;
+    savePersistedState({
+      accountCreated,
+      phoneDigits,
+      userPassword,
+      existingNumbers,
+      hasSeenInitialAddMeter,
+      biometricEnabled,
+      passwordUpdatedLabel,
+      meters,
+      selectedMeterId,
+      transactions,
+      notifications,
+      pendingOtpSession,
+    });
+  }, [
+    isHydrated,
+    accountCreated,
+    phoneDigits,
+    userPassword,
+    existingNumbers,
+    hasSeenInitialAddMeter,
+    biometricEnabled,
+    passwordUpdatedLabel,
+    meters,
+    selectedMeterId,
+    transactions,
+    notifications,
+    pendingOtpSession,
+  ]);
+
+  // 3) Séquence Splash (4 étapes)
   useEffect(() => {
     if (route !== 'splash') return undefined;
 
     const timers = [];
     let elapsed = 0;
 
+    setSplashDone(false);
     setSplashStep(1);
 
     STEP_DELAYS_MS.forEach((delay, index) => {
@@ -192,7 +308,7 @@ function MainApp() {
 
     timers.push(
       setTimeout(() => {
-        setRoute('presentation');
+        setSplashDone(true);
       }, elapsed + PRESENTATION_TRANSITION_DELAY_MS)
     );
 
@@ -201,10 +317,76 @@ function MainApp() {
     };
   }, [route, splashRunId]);
 
+  // 4) Routage intelligent après le Splash selon l'état réel de l'utilisateur
+  useEffect(() => {
+    if (route !== 'splash' || !splashDone || !isHydrated) return;
+
+    // Cas A : Inscription ou récupération interrompue en cours (numéro saisi, OTP ou code secret en attente)
+    if (pendingOtpSession && pendingOtpSession.phoneDigits) {
+      const flow = pendingOtpSession.flow === 'forgot' ? 'forgot' : 'register';
+      const otpRoute = flow === 'forgot' ? 'forgot_otp' : 'register_otp';
+      const secretRoute = flow === 'forgot' ? 'forgot_secret' : 'register_secret';
+
+      if (
+        pendingOtpSession.step === 'secret' &&
+        pendingOtpSession.otpVerified
+      ) {
+        const verifiedAge =
+          Date.now() - (pendingOtpSession.otpVerifiedAt || 0);
+        if (verifiedAge <= SECRET_SESSION_TTL_MS) {
+          setOtpVerified(true);
+          setRoute(secretRoute);
+          return;
+        }
+        // Session de création du code secret expirée -> retour OTP expiré
+        const expiredSession = {
+          ...pendingOtpSession,
+          step: 'otp',
+          otpVerified: false,
+          otpExpiresAt: 0,
+        };
+        setPendingOtpSession(expiredSession);
+        setOtpVerified(false);
+        setOtpInitialShowSms(false);
+        setOtpInitialExpiredReason(
+          'Votre session de vérification a expiré. Veuillez recevoir un nouveau code.'
+        );
+        setRoute(otpRoute);
+        return;
+      }
+
+      // Retour sur l'écran OTP : si le délai est dépassé, OtpVerificationScreen affiche automatiquement l'expiration
+      setOtpInitialShowSms(false);
+      setOtpInitialExpiredReason(
+        Date.now() >= (pendingOtpSession.otpExpiresAt || 0)
+          ? 'Ce code de vérification a expiré. Veuillez recevoir un autre code.'
+          : ''
+      );
+      setRoute(otpRoute);
+      return;
+    }
+
+    // Cas B : L'utilisateur a déjà créé un compte -> démarre directement sur la page Connexion
+    if (accountCreated) {
+      setRoute('login');
+      return;
+    }
+
+    // Cas C : Nouvel utilisateur -> Présentation puis Inscription
+    setRoute('presentation');
+  }, [route, splashDone, isHydrated, accountCreated, pendingOtpSession]);
+
   const handleResetFlow = () => {
+    clearPersistedState();
+    setAccountCreated(false);
     setPhoneDigits('');
     setExpectedOtp(DEFAULT_OTP_CODE);
     setOtpVerified(false);
+    setPendingOtpSession(null);
+    setOtpSendNonce(0);
+    setOtpInitialShowSms(true);
+    setOtpInitialExpiredReason('');
+    setExistingNumbers(['770000000']);
     setHasSeenInitialAddMeter(false);
     setAddMeterReturnToHome(false);
     setMeters([]);
@@ -223,37 +405,70 @@ function MainApp() {
     setNotifications(createInitialNotifications());
     setRechargeMeterOverride(null);
     setSplashStep(1);
+    setSplashDone(false);
     setRoute('splash');
     setSplashRunId((n) => n + 1);
   };
 
-  // Étape 1 -> Étape 2 : passage explicite à l'écran OTP dédié
-  const handleSubmitPhone = (digits) => {
+  // Étape 1 -> Étape 2 : enregistrement du numéro + démarrage session OTP horodatée
+  const startOtpSession = (digits, flow) => {
+    const now = Date.now();
+    const freshCode = DEFAULT_OTP_CODE;
+    const session = {
+      flow,
+      step: 'otp',
+      phoneDigits: digits,
+      otpCode: freshCode,
+      previousCodes: [],
+      otpSentAt: now,
+      resendAvailableAt: now + OTP_RESEND_COOLDOWN_MS,
+      otpExpiresAt: now + OTP_EXPIRATION_MS,
+      otpVerified: false,
+      otpVerifiedAt: null,
+      failedAttempts: 0,
+    };
     setPhoneDigits(digits);
+    setExpectedOtp(freshCode);
     setOtpVerified(false);
-    setExpectedOtp(DEFAULT_OTP_CODE);
-    setRoute('register_otp');
+    setPendingOtpSession(session);
+    setOtpInitialShowSms(true);
+    setOtpInitialExpiredReason('');
+    setOtpSendNonce((n) => n + 1);
+    setRoute(flow === 'forgot' ? 'forgot_otp' : 'register_otp');
+  };
+
+  const handleSubmitPhone = (digits) => {
+    startOtpSession(digits, 'register');
   };
 
   const handleGoToLogin = () => {
+    setPendingOtpSession(null);
     setRoute('login');
   };
 
   const handleStartForgotPassword = () => {
     setOtpVerified(false);
-    setExpectedOtp(DEFAULT_OTP_CODE);
+    setPendingOtpSession(null);
     setRoute('forgot_phone');
   };
 
   const handleSubmitForgotPhone = (digits) => {
-    setPhoneDigits(digits);
-    setOtpVerified(false);
-    setExpectedOtp(DEFAULT_OTP_CODE);
-    setRoute('forgot_otp');
+    startOtpSession(digits, 'forgot');
   };
 
   const handleForgotOtpVerified = () => {
+    const now = Date.now();
     setOtpVerified(true);
+    setPendingOtpSession((prev) =>
+      prev
+        ? {
+            ...prev,
+            step: 'secret',
+            otpVerified: true,
+            otpVerifiedAt: now,
+          }
+        : null
+    );
     setRoute('forgot_secret');
   };
 
@@ -263,25 +478,83 @@ function MainApp() {
       setUserPassword(String(newCode));
       setPasswordUpdatedLabel('Modifié à l’instant');
     }
+    if (phoneDigits && !existingNumbers.includes(phoneDigits)) {
+      setExistingNumbers((prev) => [...prev, phoneDigits]);
+    }
+    setAccountCreated(true);
+    setPendingOtpSession(null);
     setHasSeenInitialAddMeter(true);
     setRoute('home');
   };
 
-  // Étape 2 -> Étape 3 (UNIQUEMENT après validation OTP)
+  // Étape 2 -> Étape 3 (UNIQUEMENT après validation OTP non expiré)
   const handleOtpVerified = () => {
+    const now = Date.now();
     setOtpVerified(true);
+    setPendingOtpSession((prev) =>
+      prev
+        ? {
+            ...prev,
+            step: 'secret',
+            otpVerified: true,
+            otpVerifiedAt: now,
+          }
+        : null
+    );
     setRoute('register_secret');
   };
 
-  const handleEditPhoneFromOtp = () => {
-    setRoute('register_phone');
+  const handleEditPhoneFromOtp = (flow = 'register') => {
+    setOtpVerified(false);
+    setPendingOtpSession(null);
+    setOtpInitialExpiredReason('');
+    setRoute(flow === 'forgot' ? 'forgot_phone' : 'register_phone');
   };
 
   const handleResendOtp = () => {
-    setExpectedOtp(DEFAULT_OTP_CODE);
+    const now = Date.now();
+    const prev = pendingOtpSession;
+    const prevCode = prev?.otpCode || expectedOtp;
+    const prevList = Array.isArray(prev?.previousCodes)
+      ? prev.previousCodes
+      : [];
+    const updatedPrevious = prevCode
+      ? Array.from(new Set([...prevList, prevCode]))
+      : prevList;
+    const nextCode = generateNextOtpCode(prevCode, updatedPrevious);
+
+    setExpectedOtp(nextCode);
+    setOtpInitialShowSms(true);
+    setOtpInitialExpiredReason('');
+    setOtpSendNonce((n) => n + 1);
+    setPendingOtpSession({
+      flow: prev?.flow || (route === 'forgot_otp' ? 'forgot' : 'register'),
+      step: 'otp',
+      phoneDigits: prev?.phoneDigits || phoneDigits,
+      otpCode: nextCode,
+      previousCodes: updatedPrevious,
+      otpSentAt: now,
+      resendAvailableAt: now + OTP_RESEND_COOLDOWN_MS,
+      otpExpiresAt: now + OTP_EXPIRATION_MS,
+      otpVerified: false,
+      otpVerifiedAt: null,
+      failedAttempts: 0,
+    });
   };
 
-  // Étape 3 -> Ajout compteur (une seule fois) ou Accueil
+  const handleOtpFailedAttempt = (nextAttempts) => {
+    setPendingOtpSession((prev) =>
+      prev ? { ...prev, failedAttempts: nextAttempts } : prev
+    );
+  };
+
+  const handleInvalidateOtp = () => {
+    setPendingOtpSession((prev) =>
+      prev ? { ...prev, resendAvailableAt: 0, otpExpiresAt: 0 } : prev
+    );
+  };
+
+  // Étape 3 -> Compte créé + Ajout compteur (une seule fois) ou Accueil
   const handleSecretCodeComplete = (code) => {
     if (!otpVerified) return;
 
@@ -292,6 +565,9 @@ function MainApp() {
     if (phoneDigits && !existingNumbers.includes(phoneDigits)) {
       setExistingNumbers((prev) => [...prev, phoneDigits]);
     }
+
+    setAccountCreated(true);
+    setPendingOtpSession(null);
 
     if (!hasSeenInitialAddMeter) {
       setAddMeterReturnToHome(false);
@@ -685,6 +961,7 @@ function MainApp() {
           <LoginScreen
             expectedCode={userPassword || '1234'}
             onSuccess={() => {
+              setAccountCreated(true);
               setHasSeenInitialAddMeter(true);
               setRoute('home');
             }}
@@ -711,10 +988,19 @@ function MainApp() {
       case 'forgot_otp':
         return (
           <OtpVerificationScreen
-            phoneDigits={phoneDigits}
-            expectedCode={expectedOtp}
+            phoneDigits={pendingOtpSession?.phoneDigits || phoneDigits}
+            expectedCode={pendingOtpSession?.otpCode || expectedOtp}
+            previousCodes={pendingOtpSession?.previousCodes || []}
+            resendAvailableAt={pendingOtpSession?.resendAvailableAt || 0}
+            otpExpiresAt={pendingOtpSession?.otpExpiresAt || 0}
+            otpSendNonce={otpSendNonce}
+            initialShowSmsBanner={otpInitialShowSms}
+            initialExpiredReason={otpInitialExpiredReason}
+            failedAttempts={pendingOtpSession?.failedAttempts || 0}
+            onFailedAttempt={handleOtpFailedAttempt}
+            onInvalidateOtp={handleInvalidateOtp}
             onVerified={handleForgotOtpVerified}
-            onEditPhone={() => setRoute('forgot_phone')}
+            onEditPhone={() => handleEditPhoneFromOtp('forgot')}
             onResendCode={handleResendOtp}
             topInset={topInset}
             bottomInset={bottomInset}
@@ -761,10 +1047,19 @@ function MainApp() {
       case 'register_otp':
         return (
           <OtpVerificationScreen
-            phoneDigits={phoneDigits}
-            expectedCode={expectedOtp}
+            phoneDigits={pendingOtpSession?.phoneDigits || phoneDigits}
+            expectedCode={pendingOtpSession?.otpCode || expectedOtp}
+            previousCodes={pendingOtpSession?.previousCodes || []}
+            resendAvailableAt={pendingOtpSession?.resendAvailableAt || 0}
+            otpExpiresAt={pendingOtpSession?.otpExpiresAt || 0}
+            otpSendNonce={otpSendNonce}
+            initialShowSmsBanner={otpInitialShowSms}
+            initialExpiredReason={otpInitialExpiredReason}
+            failedAttempts={pendingOtpSession?.failedAttempts || 0}
+            onFailedAttempt={handleOtpFailedAttempt}
+            onInvalidateOtp={handleInvalidateOtp}
             onVerified={handleOtpVerified}
-            onEditPhone={handleEditPhoneFromOtp}
+            onEditPhone={() => handleEditPhoneFromOtp('register')}
             onResendCode={handleResendOtp}
             topInset={topInset}
             bottomInset={bottomInset}

@@ -183,6 +183,18 @@ export default function PhoneRegisterScreen({
         >
           <Text style={styles.ctaText}>Suivant</Text>
         </Pressable>
+
+        {mode === 'reset' && (
+          <Pressable
+            onPress={onGoToLogin}
+            hitSlop={8}
+            style={styles.backToLoginBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Retour à la connexion"
+          >
+            <Text style={styles.backToLoginText}>Retour à la connexion</Text>
+          </Pressable>
+        )}
       </View>
     </View>
   );
@@ -358,5 +370,15 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: '#ffffff',
     textAlign: 'center',
+  },
+  backToLoginBtn: {
+    paddingVertical: 2,
+    paddingHorizontal: 8,
+  },
+  backToLoginText: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontWeight: '600',
+    fontSize: 13,
+    color: '#0047ab',
   },
 });

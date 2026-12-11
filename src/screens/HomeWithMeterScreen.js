@@ -1,19 +1,19 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  KeyboardAvoidingView,
-  Platform,
+  AppState,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
 import IconBellAlert from '../../assets/icon-bell-alert.svg';
 import IconChevronRight from '../../assets/icon-chevron-right.svg';
 import IconBolt from '../../assets/icon-bolt.svg';
-import IconSearch from '../../assets/icon-search.svg';
 import BottomNavBar from '../components/BottomNavBar';
+import BoutonPrincipal from '../components/BoutonPrincipal';
+import MeterStatusBadge from '../components/MeterStatusBadge';
 import TransactionDetailBottomSheet from '../components/TransactionDetailBottomSheet';
 import { formatFcfa } from '../utils/formatters';
 
@@ -23,76 +23,66 @@ function parseKwh(balanceStr) {
   return parseFloat(String(balanceStr ?? '0').replace(',', '.')) || 0;
 }
 
-function normalizeSearchText(value) {
-  return String(value ?? '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .trim();
+function getTimeGreeting() {
+  const hour = new Date().getHours();
+  return hour >= 18 || hour < 5 ? 'Bonsoir' : 'Bonjour';
 }
 
-function matchesTransaction(tx, rawQuery) {
-  const q = normalizeSearchText(rawQuery);
-  if (!q) return true;
-
-  const formattedAmount = formatFcfa(tx.amount);
-  const meterDigits = String(tx.meterFormattedNumber ?? '').replace(/\D/g, '');
-  const fields = [
-    tx.meterName,
-    tx.methodLabel,
-    tx.dateLabel,
-    tx.amount,
-    formattedAmount,
-    `${tx.amount} fcfa`,
-    `${formattedAmount} fcfa`,
-    tx.meterFormattedNumber,
-    meterDigits,
-    tx.kwhAdded ? `${tx.kwhAdded} kwh` : '',
-    tx.transactionId,
-    tx.referenceId,
-    tx.id,
-  ]
-    .map(normalizeSearchText)
-    .filter(Boolean);
-
-  const hay = fields.join(' | ');
-  if (hay.includes(q)) return true;
-
-  // Regroupe les chiffres séparés par des espaces (ex: "5 000" -> "5000", "0421 8892" -> "04218892")
-  const normalizedTokens = q
-    .replace(/(\d)\s+(?=\d)/g, '$1')
-    .split(' ')
-    .filter(Boolean);
-
-  return normalizedTokens.every((token) => hay.includes(token));
+function SearchBlueIcon() {
+  return (
+    <Svg width={18} height={18} viewBox="0 0 20 20" fill="none">
+      <Circle
+        cx={9.2}
+        cy={9.2}
+        r={5.8}
+        stroke="#0047AB"
+        strokeWidth={2}
+      />
+      <Path
+        d="M13.6 13.6L17.2 17.2"
+        stroke="#0047AB"
+        strokeWidth={2}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
 }
 
 /**
  * Écran Accueil · Un ou plusieurs compteurs (Figma 374:12504 & 374:12459 — 390×844)
- * - Affiche l'alerte ambre « Crédit faible » dès qu'un compteur est <= 10 kWh,
- *   avec accès direct au bouton « Recharger » pour ce compteur.
- * - Affiche la carte « Dernières transactions » + recherche dès qu'au moins une transaction existe.
- * - Défilement vertical contrôlé uniquement sur le contenu principal au-dessus de BottomNavBar.
+ * - En-tête fixe : Bonjour/Bonsoir, Modou + cloche notifications
+ * - Badge de statut unifié (Suffisant / Faible) sur la carte bleu marine
+ * - Bouton « Rechercher » avec icône loupe ouvrant la page dédiée TransactionSearchScreen
  */
 export default function HomeWithMeterScreen({
   userName = 'Modou',
   meters = [],
   transactions = [],
   selectedMeterId,
-  initialSearchQuery = '',
   onSelectMeter,
   onOpenMeterDetail,
   onAddMeterPress,
   onRechargePress,
   onNotificationsPress,
+  onOpenTransactionSearch,
   onSelectTab,
   topInset = 0,
   bottomInset = 0,
 }) {
-  const [searchQuery, setSearchQuery] = useState(initialSearchQuery);
   const [selectedTransaction, setSelectedTransaction] = useState(null);
-  const scrollViewRef = useRef(null);
+  const [greetingLabel, setGreetingLabel] = useState(getTimeGreeting);
+
+  useEffect(() => {
+    const updateGreeting = () => setGreetingLabel(getTimeGreeting());
+    const intervalId = setInterval(updateGreeting, 60 * 1000);
+    const appStateSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') updateGreeting();
+    });
+    return () => {
+      clearInterval(intervalId);
+      appStateSub?.remove?.();
+    };
+  }, []);
 
   const activeMeter =
     meters.find((m) => m.id === selectedMeterId) ||
@@ -105,7 +95,6 @@ export default function HomeWithMeterScreen({
       alertThreshold: LOW_BALANCE_THRESHOLD_KWH,
     };
 
-  // Premier compteur ayant un crédit faible (<= seuil d'alerte) pour la bannière d'alerte (Figma 374:12473)
   const lowCreditMeter = useMemo(
     () =>
       meters.find(
@@ -121,30 +110,19 @@ export default function HomeWithMeterScreen({
     parseKwh(activeMeter.balance) <=
       (activeMeter.alertThreshold ?? LOW_BALANCE_THRESHOLD_KWH);
 
-  const filteredTransactions = useMemo(
-    () => transactions.filter((tx) => matchesTransaction(tx, searchQuery)),
-    [transactions, searchQuery]
-  );
-
   return (
-    <KeyboardAvoidingView
-      style={styles.screen}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <ScrollView
-        ref={scrollViewRef}
-        style={styles.scrollArea}
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingTop: Math.max(topInset + 20, 48) },
+    <View style={styles.screen}>
+      {/* En-tête fixe : Bonjour / Bonsoir + cloche notifications */}
+      <View
+        style={[
+          styles.fixedHeader,
+          { paddingTop: Math.max(topInset + 14, 44) },
         ]}
-        showsVerticalScrollIndicator={false}
-        bounces={false}
-        keyboardShouldPersistTaps="handled"
       >
-        {/* Header : Bonjour + cloche notifications */}
         <View style={styles.headerRow}>
-          <Text style={styles.greeting}>Bonjour, {userName}</Text>
+          <Text style={styles.greeting}>
+            {greetingLabel}, {userName}
+          </Text>
           <Pressable
             onPress={onNotificationsPress}
             hitSlop={8}
@@ -160,7 +138,14 @@ export default function HomeWithMeterScreen({
             </View>
           </Pressable>
         </View>
+      </View>
 
+      <ScrollView
+        style={styles.scrollArea}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+      >
         {/* Rangée des compteurs + bouton + Ajouter */}
         <View style={styles.metersRow}>
           <ScrollView
@@ -172,23 +157,13 @@ export default function HomeWithMeterScreen({
             {meters.map((meter) => {
               const isSelected = meter.id === activeMeter.id;
               return (
-                <Pressable
+                <BoutonPrincipal
                   key={meter.id}
+                  label={meter.name}
+                  variant={isSelected ? 'filtreActive' : 'filtreDesactive'}
                   onPress={() => onSelectMeter?.(meter.id)}
-                  style={[
-                    styles.meterChip,
-                    isSelected && styles.meterChipActive,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.meterChipText,
-                      isSelected && styles.meterChipTextActive,
-                    ]}
-                  >
-                    {meter.name}
-                  </Text>
-                </Pressable>
+                  accessibilityState={{ selected: isSelected }}
+                />
               );
             })}
           </ScrollView>
@@ -206,7 +181,7 @@ export default function HomeWithMeterScreen({
           </Pressable>
         </View>
 
-        {/* Alerte de crédit faible (Figma 374:12473) */}
+        {/* Alerte de crédit faible */}
         {lowCreditMeter && (
           <View style={styles.lowCreditCard} accessibilityRole="alert">
             <View style={styles.lowCreditTextCol}>
@@ -231,7 +206,7 @@ export default function HomeWithMeterScreen({
           </View>
         )}
 
-        {/* Carte bleue du solde du compteur actif */}
+        {/* Carte bleu marine du solde du compteur actif */}
         <View style={styles.balanceCard}>
           <Pressable
             onPress={() => onOpenMeterDetail?.(activeMeter)}
@@ -254,21 +229,7 @@ export default function HomeWithMeterScreen({
                 </Text>
               </View>
 
-              <View
-                style={[
-                  styles.statusBadge,
-                  isActiveMeterLow && styles.statusBadgeLow,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.statusBadgeText,
-                    isActiveMeterLow && styles.statusBadgeTextLow,
-                  ]}
-                >
-                  {isActiveMeterLow ? 'Faible' : 'Suffisant'}
-                </Text>
-              </View>
+              <MeterStatusBadge isLow={isActiveMeterLow} />
             </View>
 
             <View style={styles.balanceRow} pointerEvents="none">
@@ -277,21 +238,16 @@ export default function HomeWithMeterScreen({
             </View>
           </Pressable>
 
-          <Pressable
+          <BoutonPrincipal
+            label="RECHARGER"
+            variant="accent"
+            icon={<IconBolt width={21.55} height={24} />}
             onPress={() => onRechargePress?.(activeMeter)}
-            style={({ pressed }) => [
-              styles.rechargeBtn,
-              pressed && styles.rechargeBtnPressed,
-            ]}
-            accessibilityRole="button"
             accessibilityLabel="Recharger le compteur"
-          >
-            <IconBolt width={21.55} height={24} />
-            <Text style={styles.rechargeBtnText}>RECHARGER</Text>
-          </Pressable>
+          />
         </View>
 
-        {/* Dernières transactions (Figma 374:12487) ou état vide (Figma 374:12543) */}
+        {/* Dernières transactions ou état vide */}
         {transactions.length === 0 ? (
           <View style={styles.transactionsEmpty}>
             <Text style={styles.transactionsEmptyText}>
@@ -302,74 +258,44 @@ export default function HomeWithMeterScreen({
           <View style={styles.txCard}>
             <Text style={styles.txCardTitle}>Dernières transactions</Text>
 
-            {filteredTransactions.length === 0 ? (
-              <Text style={styles.txNoMatch}>
-                Aucune transaction trouvée pour « {searchQuery.trim()} ».
-              </Text>
-            ) : (
-              filteredTransactions.map((tx) => (
-                <Pressable
-                  key={tx.id}
-                  onPress={() => setSelectedTransaction(tx)}
-                  style={({ pressed }) => [
-                    styles.txRow,
-                    pressed && styles.txRowPressed,
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Voir le détail de la transaction ${tx.meterName}`}
-                >
-                  <View style={styles.txLeft}>
-                    <Text style={styles.txTitle}>
-                      {tx.meterName} · {tx.methodLabel}
-                    </Text>
-                    <Text style={styles.txDate}>{tx.dateLabel}</Text>
-                  </View>
-                  <View style={styles.txRight}>
-                    <Text style={styles.txAmount}>
-                      {tx.type === 'emergency'
-                        ? 'Dépannage'
-                        : `${formatFcfa(tx.amount)} FCFA`}
-                    </Text>
-                    <Text style={styles.txChevron}>›</Text>
-                  </View>
-                </Pressable>
-              ))
-            )}
-
-            {/* Barre de recherche transaction (Figma 374:12499) */}
-            <View style={styles.searchBox}>
-              <IconSearch width={16} height={16} />
-              <TextInput
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                onFocus={() => {
-                  setTimeout(() => {
-                    scrollViewRef.current?.scrollToEnd({ animated: true });
-                  }, 120);
-                }}
-                placeholder="Rechercher une transaction"
-                placeholderTextColor="#94a3b8"
-                autoCorrect={false}
-                autoCapitalize="none"
-                returnKeyType="search"
-                style={[
-                  styles.searchInput,
-                  Platform.OS === 'web' && { outlineStyle: 'none' },
+            {transactions.map((tx) => (
+              <Pressable
+                key={tx.id}
+                onPress={() => setSelectedTransaction(tx)}
+                style={({ pressed }) => [
+                  styles.txRow,
+                  pressed && styles.txRowPressed,
                 ]}
-                accessibilityLabel="Rechercher une transaction"
-              />
-              {searchQuery.length > 0 && (
-                <Pressable
-                  onPress={() => setSearchQuery('')}
-                  hitSlop={8}
-                  style={styles.clearSearchBtn}
-                  accessibilityRole="button"
-                  accessibilityLabel="Effacer la recherche"
-                >
-                  <Text style={styles.clearSearchText}>×</Text>
-                </Pressable>
-              )}
-            </View>
+                accessibilityRole="button"
+                accessibilityLabel={`Voir le détail de la transaction ${tx.meterName}`}
+              >
+                <View style={styles.txLeft}>
+                  <Text style={styles.txTitle}>
+                    {tx.meterName} · {tx.methodLabel}
+                  </Text>
+                  <Text style={styles.txDate}>{tx.dateLabel}</Text>
+                </View>
+                <View style={styles.txRight}>
+                  <Text style={styles.txAmount}>
+                    {tx.type === 'emergency'
+                      ? 'Dépannage'
+                      : `${formatFcfa(tx.amount)} FCFA`}
+                  </Text>
+                  <Text style={styles.txChevron}>›</Text>
+                </View>
+              </Pressable>
+            ))}
+
+            {/* Bouton Rechercher ouvrant la page dédiée de recherche */}
+            <BoutonPrincipal
+              label="Rechercher"
+              variant="secondaire"
+              fullWidth
+              icon={<SearchBlueIcon />}
+              onPress={onOpenTransactionSearch}
+              accessibilityLabel="Rechercher une transaction"
+              style={styles.searchTriggerBtn}
+            />
           </View>
         )}
       </ScrollView>
@@ -387,7 +313,7 @@ export default function HomeWithMeterScreen({
         onClose={() => setSelectedTransaction(null)}
         bottomInset={bottomInset}
       />
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -398,19 +324,16 @@ const styles = StyleSheet.create({
     height: '100%',
     backgroundColor: '#f5f7fa',
   },
-  scrollArea: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
+  fixedHeader: {
+    backgroundColor: '#f5f7fa',
     paddingHorizontal: 16,
-    paddingBottom: 24,
+    paddingBottom: 10,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 16,
+    minHeight: 44,
   },
   greeting: {
     fontFamily: 'PlusJakartaSans_700Bold',
@@ -420,10 +343,19 @@ const styles = StyleSheet.create({
     color: '#0a2463',
   },
   bellBtn: {
-    width: 48,
-    height: 48,
+    width: 44,
+    height: 44,
     alignItems: 'flex-end',
     justifyContent: 'center',
+  },
+  scrollArea: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    paddingHorizontal: 16,
+    paddingTop: 6,
+    paddingBottom: 24,
   },
   metersRow: {
     flexDirection: 'row',
@@ -440,29 +372,8 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingRight: 4,
   },
-  meterChip: {
-    minWidth: 90,
-    height: 36,
-    paddingHorizontal: 16,
-    borderRadius: 999,
-    backgroundColor: '#e2e8f0',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  meterChipActive: {
-    backgroundColor: '#0047ab',
-  },
-  meterChipText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontWeight: '700',
-    fontSize: 13,
-    color: '#0a2463',
-  },
-  meterChipTextActive: {
-    color: '#ffffff',
-  },
   addChipBtn: {
-    height: 36,
+    height: 42,
     paddingHorizontal: 14,
     borderRadius: 999,
     backgroundColor: '#e8f0fe',
@@ -476,13 +387,11 @@ const styles = StyleSheet.create({
     opacity: 0.8,
   },
   addChipText: {
-    fontFamily: 'PlusJakartaSans_500Medium',
-    fontWeight: '500',
-    fontSize: 14,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontWeight: '600',
+    fontSize: 13.5,
     color: '#0047ab',
   },
-
-  // Alerte crédit faible (Figma 374:12473)
   lowCreditCard: {
     width: '100%',
     backgroundColor: '#fef3c7',
@@ -515,7 +424,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   lowCreditBtn: {
-    minHeight: 48,
+    minHeight: 44,
     paddingHorizontal: 8,
     alignItems: 'flex-end',
     justifyContent: 'center',
@@ -529,7 +438,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#0a2463',
   },
-
   balanceCard: {
     width: '100%',
     backgroundColor: '#0047ab',
@@ -576,24 +484,6 @@ const styles = StyleSheet.create({
     color: '#dce6f7',
     fontVariant: ['tabular-nums'],
   },
-  statusBadge: {
-    backgroundColor: '#dcfce7',
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 5,
-  },
-  statusBadgeLow: {
-    backgroundColor: '#fef3c7',
-  },
-  statusBadgeText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontWeight: '700',
-    fontSize: 13,
-    color: '#15803d',
-  },
-  statusBadgeTextLow: {
-    color: '#92400e',
-  },
   balanceRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
@@ -614,29 +504,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#dce6f7',
   },
-  rechargeBtn: {
-    alignSelf: 'center',
-    width: 228,
-    maxWidth: '100%',
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: '#ffb703',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-  },
-  rechargeBtnPressed: {
-    opacity: 0.9,
-    transform: [{ scale: 0.99 }],
-  },
-  rechargeBtnText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontWeight: '700',
-    fontSize: 15,
-    color: '#0a2463',
-    letterSpacing: 0.4,
-  },
   transactionsEmpty: {
     flex: 1,
     minHeight: 160,
@@ -652,8 +519,6 @@ const styles = StyleSheet.create({
     color: '#0a2463',
     textAlign: 'center',
   },
-
-  // Carte Dernières transactions (Figma 374:12487)
   txCard: {
     marginTop: 16,
     width: '100%',
@@ -721,42 +586,7 @@ const styles = StyleSheet.create({
     textAlign: 'right',
     fontVariant: ['tabular-nums'],
   },
-  txNoMatch: {
-    fontFamily: 'PlusJakartaSans_400Regular',
-    fontSize: 13,
-    color: '#64748b',
-    paddingVertical: 8,
-  },
-  searchBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#f5f7fa',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    minHeight: 44,
-  },
-  searchInput: {
-    flex: 1,
-    fontFamily: 'PlusJakartaSans_400Regular',
-    fontSize: 14,
-    color: '#0a2463',
-    padding: 0,
-  },
-  clearSearchBtn: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: '#e2e8f0',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  clearSearchText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontWeight: '700',
-    fontSize: 15,
-    lineHeight: 17,
-    color: '#475569',
+  searchTriggerBtn: {
+    marginTop: 4,
   },
 });

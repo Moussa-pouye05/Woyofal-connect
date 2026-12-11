@@ -1,5 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import BoutonPrincipal from '../components/BoutonPrincipal';
 
 /**
  * Écran Crédit d'urgence · Échec (Figma 374:12758 — 390×844)
@@ -88,26 +89,19 @@ export default function EmergencyCreditErrorScreen({
 
       {/* Boutons d'action */}
       <View style={styles.actionsCol}>
-        <Pressable
+        <BoutonPrincipal
+          label="Réessayer"
+          variant="principal"
+          fullWidth
           onPress={onRetry}
-          style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
-          accessibilityRole="button"
-          accessibilityLabel="Réessayer"
-        >
-          <Text style={styles.primaryBtnText}>Réessayer</Text>
-        </Pressable>
+        />
 
-        <Pressable
+        <BoutonPrincipal
+          label="Retourner à l’accueil"
+          variant="secondaire"
+          fullWidth
           onPress={onBackHome}
-          style={({ pressed }) => [
-            styles.secondaryBtn,
-            pressed && styles.pressed,
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel="Retourner à l’accueil"
-        >
-          <Text style={styles.secondaryBtnText}>Retourner à l’accueil</Text>
-        </Pressable>
+        />
       </View>
     </View>
   );
@@ -241,38 +235,5 @@ const styles = StyleSheet.create({
   },
   actionsCol: {
     gap: 12,
-  },
-  primaryBtn: {
-    width: '100%',
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#0047ab',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryBtnText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontWeight: '600',
-    fontSize: 14,
-    color: '#ffffff',
-  },
-  secondaryBtn: {
-    width: '100%',
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#ffffff',
-    borderWidth: 1.5,
-    borderColor: '#0047ab',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryBtnText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontWeight: '600',
-    fontSize: 14,
-    color: '#0047ab',
-  },
-  pressed: {
-    opacity: 0.88,
   },
 });

@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import NumericKeypad from '../components/NumericKeypad';
+import BoutonPrincipal from '../components/BoutonPrincipal';
 import IconSmsBubble from '../../assets/icon-sms-bubble.svg';
 import { formatSenegalPhone } from '../utils/formatters';
 
@@ -352,21 +353,15 @@ export default function OtpVerificationScreen({
       <View style={styles.bottomSection}>
         <NumericKeypad onDigit={handleDigit} onBackspace={handleBackspace} />
 
-        <Pressable
-          onPress={handleVerify}
+        <BoutonPrincipal
+          label="Vérifier"
+          variant="principal"
+          fullWidth
           disabled={!isComplete}
           hitSlop={8}
-          style={({ pressed }) => [
-            styles.ctaButton,
-            !isComplete && styles.ctaButtonDisabled,
-            isComplete && pressed && styles.ctaButtonPressed,
-          ]}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !isComplete }}
-          accessibilityLabel="Vérifier"
-        >
-          <Text style={styles.ctaText}>Vérifier</Text>
-        </Pressable>
+          onPress={handleVerify}
+          style={styles.ctaButton}
+        />
 
         <View style={styles.resendBlock}>
           <Text style={styles.resendPrompt}>
@@ -591,26 +586,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   ctaButton: {
-    width: '100%',
     maxWidth: 328,
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: '#0047ab',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ctaButtonDisabled: {
-    opacity: 0.4,
-  },
-  ctaButtonPressed: {
-    opacity: 0.9,
-    transform: [{ scale: 0.99 }],
-  },
-  ctaText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontWeight: '700',
-    fontSize: 15,
-    color: '#ffffff',
   },
   resendBlock: {
     alignItems: 'center',

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import IconBolt from '../../assets/icon-bolt.svg';
+import BoutonPrincipal from '../components/BoutonPrincipal';
 
 const FILTERS = [
   { id: 'toutes', label: 'Toutes' },
@@ -106,25 +107,14 @@ export default function NotificationsScreen({
             {FILTERS.map((filter) => {
               const isSelected = activeFilter === filter.id;
               return (
-                <Pressable
+                <BoutonPrincipal
                   key={filter.id}
+                  label={filter.label}
+                  variant={isSelected ? 'filtreActive' : 'filtreDesactive'}
+                  compact
                   onPress={() => setActiveFilter(filter.id)}
-                  style={[
-                    styles.filterPill,
-                    isSelected && styles.filterPillActive,
-                  ]}
-                  accessibilityRole="button"
                   accessibilityState={{ selected: isSelected }}
-                >
-                  <Text
-                    style={[
-                      styles.filterPillText,
-                      isSelected && styles.filterPillTextActive,
-                    ]}
-                  >
-                    {filter.label}
-                  </Text>
-                </Pressable>
+                />
               );
             })}
           </View>
@@ -308,31 +298,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-  },
-  filterPill: {
-    height: 36,
-    paddingHorizontal: 14,
-    borderRadius: 999,
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  filterPillActive: {
-    backgroundColor: '#0047ab',
-    borderColor: '#0047ab',
-  },
-  filterPillText: {
-    fontFamily: 'PlusJakartaSans_500Medium',
-    fontWeight: '500',
-    fontSize: 13,
-    color: '#64748b',
-  },
-  filterPillTextActive: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontWeight: '600',
-    color: '#ffffff',
   },
   markAllBtn: {
     minHeight: 44,

@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import {
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import IconBoltAccent from '../../assets/icon-bolt-accent.svg';
 import RemoveMeterBottomSheet from '../components/RemoveMeterBottomSheet';
+import BoutonPrincipal from '../components/BoutonPrincipal';
 
 const CONSUMPTION_BY_PERIOD = {
   '7j': {
@@ -83,7 +85,7 @@ export default function MeterDetailScreen({
           },
         ]}
       >
-        {/* En-tête · Retour */}
+        {/* En-tête · Retour (fixe) */}
         <View style={styles.headerRow}>
           <Pressable
             onPress={onBack}
@@ -97,6 +99,12 @@ export default function MeterDetailScreen({
           <Text style={styles.headerTitle}>Mon compteur</Text>
         </View>
 
+        <ScrollView
+          style={styles.scrollArea}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          bounces={false}
+        >
         {/* Carte Compteur */}
         <View style={styles.card}>
           <View style={styles.cardTopRow}>
@@ -212,60 +220,36 @@ export default function MeterDetailScreen({
         </View>
 
         {/* Bouton secondaire d'action */}
-        <Pressable
+        <BoutonPrincipal
+          label="Consulter les infos du compteur"
+          variant="secondaire"
+          fullWidth
           onPress={() => onConsultInfoPress?.(activeMeter)}
-          style={({ pressed }) => [
-            styles.outlineBtn,
-            pressed && styles.pressed,
-          ]}
-          accessibilityRole="button"
-        >
-          <Text style={styles.outlineBtnText}>
-            Consulter les infos du compteur
-          </Text>
-        </Pressable>
-
-        <View style={styles.spacer} />
+        />
+        </ScrollView>
 
         {/* Barre inférieure : Recharger + Crédit d'urgence */}
         <View style={styles.bottomActionsRow}>
-          <Pressable
+          <BoutonPrincipal
+            label="Recharger"
+            variant="accent"
+            compact
+            icon={<IconBoltAccent width={15} height={22} />}
             onPress={() => onRechargePress?.(activeMeter)}
-            style={({ pressed }) => [
-              styles.rechargeBtn,
-              pressed && styles.pressed,
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel="Recharger"
-          >
-            <IconBoltAccent width={15} height={22} />
-            <Text style={styles.rechargeBtnText}>Recharger</Text>
-          </Pressable>
+            style={styles.emergencyBtnFlex}
+          />
 
-          <Pressable
+          <BoutonPrincipal
+            label="Crédit d’urgence"
+            variant="secondaire"
+            compact
+            disabled={!isEmergencyCreditEnabled}
             onPress={() => {
               if (!isEmergencyCreditEnabled) return;
               onEmergencyCreditPress?.(activeMeter);
             }}
-            disabled={!isEmergencyCreditEnabled}
-            style={({ pressed }) => [
-              styles.emergencyBtn,
-              !isEmergencyCreditEnabled && styles.emergencyBtnDisabled,
-              pressed && isEmergencyCreditEnabled && styles.pressed,
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel="Crédit d’urgence"
-            accessibilityState={{ disabled: !isEmergencyCreditEnabled }}
-          >
-            <Text
-              style={[
-                styles.emergencyBtnText,
-                !isEmergencyCreditEnabled && styles.emergencyBtnTextDisabled,
-              ]}
-            >
-              Crédit d’urgence
-            </Text>
-          </Pressable>
+            style={styles.emergencyBtnFlex}
+          />
         </View>
       </View>
 
@@ -498,70 +482,20 @@ const styles = StyleSheet.create({
     lineHeight: 16,
     color: '#64748b',
   },
-  outlineBtn: {
-    width: '100%',
-    height: 48,
-    borderRadius: 16,
-    backgroundColor: '#ffffff',
-    borderWidth: 1.5,
-    borderColor: '#0047ab',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  outlineBtnText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontWeight: '600',
-    fontSize: 14,
-    color: '#0047ab',
-  },
-  spacer: {
+  scrollArea: {
     flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    gap: 12,
+    paddingBottom: 4,
   },
   bottomActionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
-  rechargeBtn: {
+  emergencyBtnFlex: {
     flex: 1,
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: '#ffb703',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  rechargeBtnText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontWeight: '600',
-    fontSize: 14,
-    color: '#0047ab',
-  },
-  emergencyBtn: {
-    flex: 1,
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: '#ffffff',
-    borderWidth: 1.5,
-    borderColor: '#0047ab',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emergencyBtnDisabled: {
-    backgroundColor: '#e2e8f0',
-    borderColor: '#cbd5e1',
-  },
-  emergencyBtnText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontWeight: '600',
-    fontSize: 14,
-    color: '#0047ab',
-  },
-  emergencyBtnTextDisabled: {
-    color: '#94a3b8',
-  },
-  pressed: {
-    opacity: 0.88,
   },
 });

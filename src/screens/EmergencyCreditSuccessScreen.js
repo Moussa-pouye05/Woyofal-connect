@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import BoutonPrincipal from '../components/BoutonPrincipal';
 
 /**
  * Écran Crédit d'urgence · Activé (Figma 374:12881 — 390×844)
@@ -74,14 +75,12 @@ export default function EmergencyCreditSuccessScreen({
       <View style={styles.spacer} />
 
       {/* Bouton Retourner à l'accueil */}
-      <Pressable
+      <BoutonPrincipal
+        label="Retourner à l’accueil"
+        variant="principal"
+        fullWidth
         onPress={onBackHome}
-        style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
-        accessibilityRole="button"
-        accessibilityLabel="Retourner à l’accueil"
-      >
-        <Text style={styles.primaryBtnText}>Retourner à l’accueil</Text>
-      </Pressable>
+      />
     </View>
   );
 }
@@ -196,22 +195,5 @@ const styles = StyleSheet.create({
   },
   spacer: {
     flex: 1,
-  },
-  primaryBtn: {
-    width: '100%',
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#0047ab',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryBtnText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontWeight: '600',
-    fontSize: 14,
-    color: '#ffffff',
-  },
-  pressed: {
-    opacity: 0.9,
   },
 });

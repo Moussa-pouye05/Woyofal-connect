@@ -2,6 +2,7 @@
   "expo": {
     "name": "Woyofal Connect",
     "slug": "woyofal-connect",
+    "owner": "moussapouye",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
@@ -14,6 +15,9 @@
       "supportsTablet": false
     },
     "android": {
+      "package": "com.woyofalconnect.app",
+      "versionCode": 3,
+      "softwareKeyboardLayoutMode": "pan",
       "adaptiveIcon": {
         "backgroundColor": "#0047ab"
       }
@@ -24,6 +28,11 @@
     "plugins": [
       "expo-status-bar",
       "expo-font"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "e593ebaa-87ed-4f2e-bb46-dfb167d13190"
+      }
+    }
   }
 }

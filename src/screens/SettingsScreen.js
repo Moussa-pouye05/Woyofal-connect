@@ -11,6 +11,8 @@ import IconPadlock from '../../assets/icon-padlock.svg';
 import IconChevronRightGray from '../../assets/icon-chevron-right-gray.svg';
 import IconFingerprintOutline from '../../assets/icon-fingerprint-outline.svg';
 import BottomNavBar from '../components/BottomNavBar';
+import BottomSheetModal from '../components/BottomSheetModal';
+import BoutonPrincipal from '../components/BoutonPrincipal';
 
 /**
  * Écran Paramètres · Sécurité du compte (Figma 374:15293 — 390×844)
@@ -33,7 +35,6 @@ export default function SettingsScreen({
   const thumbAnim = useRef(
     new Animated.Value(biometricEnabled ? 1 : 0)
   ).current;
-  const sheetAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     Animated.timing(thumbAnim, {
@@ -44,15 +45,6 @@ export default function SettingsScreen({
     }).start();
   }, [biometricEnabled, thumbAnim]);
 
-  useEffect(() => {
-    Animated.timing(sheetAnim, {
-      toValue: showLogoutConfirm ? 1 : 0,
-      duration: showLogoutConfirm ? 240 : 180,
-      easing: showLogoutConfirm ? Easing.out(Easing.cubic) : Easing.in(Easing.quad),
-      useNativeDriver: false,
-    }).start();
-  }, [showLogoutConfirm, sheetAnim]);
-
   const thumbTranslateX = thumbAnim.interpolate({
     inputRange: [0, 1],
     outputRange: [0, 22],
@@ -61,11 +53,6 @@ export default function SettingsScreen({
   const trackBg = thumbAnim.interpolate({
     inputRange: [0, 1],
     outputRange: ['#cbd5e1', '#0047ab'],
-  });
-
-  const sheetTranslateY = sheetAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [380, 0],
   });
 
   return (
@@ -145,17 +132,14 @@ export default function SettingsScreen({
         <View style={styles.spacer} />
 
         {/* Bouton Déconnexion */}
-        <Pressable
+        <BoutonPrincipal
+          label="Déconnexion"
+          variant="danger"
+          fullWidth
           onPress={() => setShowLogoutConfirm(true)}
-          style={({ pressed }) => [
-            styles.logoutBtn,
-            pressed && styles.logoutBtnPressed,
-          ]}
-          accessibilityRole="button"
           accessibilityLabel="Se déconnecter"
-        >
-          <Text style={styles.logoutBtnText}>Déconnexion</Text>
-        </Pressable>
+          style={styles.logoutBtn}
+        />
       </View>
 
       <BottomNavBar
@@ -165,82 +149,56 @@ export default function SettingsScreen({
       />
 
       {/* Open Overlay · Confirmation de déconnexion */}
-      {showLogoutConfirm && (
-        <View style={styles.overlayRoot} pointerEvents="box-none">
-          <Animated.View
-            style={[styles.backdrop, { opacity: sheetAnim }]}
-            pointerEvents="auto"
+      <BottomSheetModal
+        visible={showLogoutConfirm}
+        onClose={() => setShowLogoutConfirm(false)}
+        backdropAccessibilityLabel="Fermer la confirmation de déconnexion"
+        sheetStyle={[
+          styles.sheet,
+          { paddingBottom: Math.max(bottomInset + 16, 24) },
+        ]}
+      >
+        <View style={styles.closeRow}>
+          <Pressable
+            onPress={() => setShowLogoutConfirm(false)}
+            hitSlop={12}
+            style={styles.closeBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Fermer"
           >
-            <Pressable
-              style={StyleSheet.absoluteFill}
-              onPress={() => setShowLogoutConfirm(false)}
-              accessibilityRole="button"
-              accessibilityLabel="Fermer la confirmation de déconnexion"
-            />
-          </Animated.View>
-
-          <Animated.View
-            style={[
-              styles.sheet,
-              {
-                paddingBottom: Math.max(bottomInset + 16, 24),
-                transform: [{ translateY: sheetTranslateY }],
-              },
-            ]}
-          >
-            <View style={styles.closeRow}>
-              <Pressable
-                onPress={() => setShowLogoutConfirm(false)}
-                hitSlop={12}
-                style={styles.closeBtn}
-                accessibilityRole="button"
-                accessibilityLabel="Fermer"
-              >
-                <Text style={styles.closeText}>×</Text>
-              </Pressable>
-            </View>
-
-            <View style={styles.symbolWrap}>
-              <View style={styles.symbolCircle}>
-                <Text style={styles.symbolIcon}>!</Text>
-              </View>
-            </View>
-
-            <Text style={styles.sheetTitle}>Se déconnecter ?</Text>
-            <Text style={styles.sheetSubtitle}>
-              Vous devrez saisir votre code secret pour accéder à nouveau à
-              votre compte WoyofalConnect.
-            </Text>
-
-            <Pressable
-              onPress={() => {
-                setShowLogoutConfirm(false);
-                onLogout?.();
-              }}
-              style={({ pressed }) => [
-                styles.confirmLogoutBtn,
-                pressed && styles.btnPressed,
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel="Oui, me déconnecter"
-            >
-              <Text style={styles.confirmLogoutText}>Oui, me déconnecter</Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => setShowLogoutConfirm(false)}
-              style={({ pressed }) => [
-                styles.cancelLogoutBtn,
-                pressed && styles.btnPressed,
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel="Annuler"
-            >
-              <Text style={styles.cancelLogoutText}>Annuler</Text>
-            </Pressable>
-          </Animated.View>
+            <Text style={styles.closeText}>×</Text>
+          </Pressable>
         </View>
-      )}
+
+        <View style={styles.symbolWrap}>
+          <View style={styles.symbolCircle}>
+            <Text style={styles.symbolIcon}>!</Text>
+          </View>
+        </View>
+
+        <Text style={styles.sheetTitle}>Se déconnecter ?</Text>
+        <Text style={styles.sheetSubtitle}>
+          Vous devrez saisir votre code secret pour accéder à nouveau à
+          votre compte WoyofalConnect.
+        </Text>
+
+        <BoutonPrincipal
+          label="Oui, me déconnecter"
+          variant="danger"
+          fullWidth
+          onPress={() => {
+            setShowLogoutConfirm(false);
+            onLogout?.();
+          }}
+        />
+
+        <BoutonPrincipal
+          label="Annuler"
+          variant="secondaire"
+          fullWidth
+          onPress={() => setShowLogoutConfirm(false)}
+        />
+      </BottomSheetModal>
     </View>
   );
 }
@@ -354,48 +312,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   logoutBtn: {
-    width: '100%',
-    height: 48,
-    borderRadius: 14,
-    backgroundColor: '#fef2f2',
-    borderWidth: 1,
-    borderColor: '#fecaca',
-    alignItems: 'center',
-    justifyContent: 'center',
     marginBottom: 20,
   },
-  logoutBtnPressed: {
-    opacity: 0.85,
-  },
-  logoutBtnText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontWeight: '600',
-    fontSize: 14,
-    color: '#dc2626',
-  },
-  overlayRoot: {
-    ...StyleSheet.absoluteFillObject,
-    justifyContent: 'flex-end',
-    zIndex: 60,
-    elevation: 20,
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(10, 36, 99, 0.56)',
-  },
   sheet: {
-    width: '100%',
-    backgroundColor: '#ffffff',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
     paddingTop: 14,
     paddingHorizontal: 24,
     gap: 14,
-    shadowColor: '#0a2463',
-    shadowOffset: { width: 0, height: -8 },
-    shadowOpacity: 0.18,
-    shadowRadius: 20,
-    elevation: 16,
   },
   closeRow: {
     width: '100%',
@@ -447,38 +369,5 @@ const styles = StyleSheet.create({
     color: '#64748b',
     textAlign: 'center',
     marginBottom: 4,
-  },
-  confirmLogoutBtn: {
-    width: '100%',
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#dc2626',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  confirmLogoutText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontWeight: '600',
-    fontSize: 14,
-    color: '#ffffff',
-  },
-  cancelLogoutBtn: {
-    width: '100%',
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#ffffff',
-    borderWidth: 1.5,
-    borderColor: '#0047ab',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cancelLogoutText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontWeight: '600',
-    fontSize: 14,
-    color: '#0047ab',
-  },
-  btnPressed: {
-    opacity: 0.88,
   },
 });

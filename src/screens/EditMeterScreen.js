@@ -1,15 +1,18 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import BoutonPrincipal from '../components/BoutonPrincipal';
 
 const NAME_PRESETS = ['Maison', 'Boutique', 'Parent'];
 const ALERT_THRESHOLDS = [5, 10, 15];
+const SAVE_DELAY_MS = 1200;
 
 function normalizeName(value) {
   return String(value ?? '').trim().toLowerCase();
@@ -40,6 +43,14 @@ export default function EditMeterScreen({
   const [name, setName] = useState(activeMeter.name || '');
   const [threshold, setThreshold] = useState(activeMeter.alertThreshold ?? 5);
   const [nameFocused, setNameFocused] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const saveTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    };
+  }, []);
 
   const otherUsedNames = useMemo(
     () =>
@@ -63,12 +74,16 @@ export default function EditMeterScreen({
   const canSave = trimmedName.length > 0 && !isDuplicateName;
 
   const handleSave = () => {
-    if (!canSave) return;
-    onSave?.({
-      ...activeMeter,
-      name: trimmedName,
-      alertThreshold: threshold,
-    });
+    if (!canSave || isSaving) return;
+    setIsSaving(true);
+    saveTimerRef.current = setTimeout(() => {
+      setIsSaving(false);
+      onSave?.({
+        ...activeMeter,
+        name: trimmedName,
+        alertThreshold: threshold,
+      });
+    }, SAVE_DELAY_MS);
   };
 
   return (
@@ -81,12 +96,13 @@ export default function EditMeterScreen({
         },
       ]}
     >
-      {/* En-tête · Retour */}
+      {/* En-tête · Retour (fixe) */}
       <View style={styles.headerRow}>
         <Pressable
-          onPress={onBack}
+          onPress={isSaving ? undefined : onBack}
+          disabled={isSaving}
           hitSlop={12}
-          style={styles.backBtn}
+          style={[styles.backBtn, isSaving && styles.disabledControl]}
           accessibilityRole="button"
           accessibilityLabel="Retour"
         >
@@ -95,6 +111,13 @@ export default function EditMeterScreen({
         <Text style={styles.headerTitle}>Modifier le compteur</Text>
       </View>
 
+      <ScrollView
+        style={styles.scrollArea}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+        keyboardShouldPersistTaps="handled"
+      >
       {/* Formulaire */}
       <View style={styles.formCard}>
         {/* Numéro de compteur (non modifiable) */}
@@ -114,6 +137,7 @@ export default function EditMeterScreen({
           <TextInput
             value={name}
             onChangeText={setName}
+            editable={!isSaving}
             onFocus={() => setNameFocused(true)}
             onBlur={() => setNameFocused(false)}
             placeholder="Ex : Maison"
@@ -139,24 +163,16 @@ export default function EditMeterScreen({
             {availablePresets.map((preset) => {
               const isSelected = normalizeName(name) === normalizeName(preset);
               return (
-                <Pressable
+                <BoutonPrincipal
                   key={preset}
+                  label={preset}
+                  variant={isSelected ? 'filtreActive' : 'filtreDesactive'}
+                  compact
+                  disabled={isSaving}
                   onPress={() => setName(preset)}
-                  style={[
-                    styles.choiceChip,
-                    isSelected && styles.choiceChipSelected,
-                  ]}
-                  accessibilityRole="button"
-                >
-                  <Text
-                    style={[
-                      styles.choiceChipText,
-                      isSelected && styles.choiceChipTextSelected,
-                    ]}
-                  >
-                    {preset}
-                  </Text>
-                </Pressable>
+                  accessibilityState={{ selected: isSelected }}
+                  style={styles.choiceChip}
+                />
               );
             })}
           </View>
@@ -169,43 +185,33 @@ export default function EditMeterScreen({
           {ALERT_THRESHOLDS.map((val) => {
             const isSelected = threshold === val;
             return (
-              <Pressable
+              <BoutonPrincipal
                 key={val}
+                label={`${val} kWh`}
+                variant={isSelected ? 'filtreActive' : 'filtreDesactive'}
+                compact
+                disabled={isSaving}
                 onPress={() => setThreshold(val)}
-                style={[
-                  styles.choiceChip,
-                  isSelected && styles.choiceChipSelected,
-                ]}
-                accessibilityRole="button"
-              >
-                <Text
-                  style={[
-                    styles.choiceChipText,
-                    isSelected && styles.choiceChipTextSelected,
-                  ]}
-                >
-                  {val} kWh
-                </Text>
-              </Pressable>
+                accessibilityState={{ selected: isSelected }}
+                style={styles.choiceChip}
+              />
             );
           })}
         </View>
       </View>
 
       {/* Bouton principal */}
-      <Pressable
-        onPress={handleSave}
+      <BoutonPrincipal
+        label="Enregistrer les modifications"
+        loadingLabel="Enregistrement…"
+        variant="principal"
+        fullWidth
         disabled={!canSave}
-        style={({ pressed }) => [
-          styles.primaryBtn,
-          !canSave && styles.primaryBtnDisabled,
-          pressed && canSave && styles.pressed,
-        ]}
-        accessibilityRole="button"
-        accessibilityLabel="Enregistrer les modifications"
-      >
-        <Text style={styles.primaryBtnText}>Enregistrer les modifications</Text>
-      </Pressable>
+        loading={isSaving}
+        onPress={handleSave}
+        style={styles.primaryBtn}
+      />
+      </ScrollView>
     </View>
   );
 }
@@ -244,6 +250,14 @@ const styles = StyleSheet.create({
     fontSize: 18,
     lineHeight: 24,
     color: '#0a2463',
+  },
+  scrollArea: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    gap: 16,
+    paddingBottom: 12,
   },
   formCard: {
     width: '100%',
@@ -319,24 +333,6 @@ const styles = StyleSheet.create({
   },
   choiceChip: {
     flex: 1,
-    height: 48,
-    borderRadius: 20,
-    backgroundColor: '#e5e9f0',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 8,
-  },
-  choiceChipSelected: {
-    backgroundColor: '#0047ab',
-  },
-  choiceChipText: {
-    fontFamily: 'PlusJakartaSans_500Medium',
-    fontWeight: '500',
-    fontSize: 13,
-    color: '#0a2463',
-  },
-  choiceChipTextSelected: {
-    color: '#ffffff',
   },
   sectionSubTitle: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
@@ -347,24 +343,9 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   primaryBtn: {
-    width: '100%',
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#0047ab',
-    alignItems: 'center',
-    justifyContent: 'center',
     marginTop: 4,
   },
-  primaryBtnDisabled: {
-    backgroundColor: '#94a3b8',
-  },
-  primaryBtnText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontWeight: '600',
-    fontSize: 14,
-    color: '#ffffff',
-  },
-  pressed: {
-    opacity: 0.9,
+  disabledControl: {
+    opacity: 0.45,
   },
 });

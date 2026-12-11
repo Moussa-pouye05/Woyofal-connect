@@ -13,6 +13,8 @@ import IconMeterHouse from '../../assets/icon-meter-house.svg';
 import IconMeterShop from '../../assets/icon-meter-shop.svg';
 import IconChevronRightBlue from '../../assets/icon-chevron-right-blue.svg';
 import BottomNavBar from '../components/BottomNavBar';
+import BoutonPrincipal from '../components/BoutonPrincipal';
+import MeterStatusBadge from '../components/MeterStatusBadge';
 import { formatFcfa } from '../utils/formatters';
 
 const DEFAULT_LOW_THRESHOLD = 10;
@@ -81,7 +83,7 @@ export default function MetersListScreen({
       const threshold = meter.alertThreshold ?? DEFAULT_LOW_THRESHOLD;
       const isLow =
         meter.status === 'Faible' || parseKwh(meter.balance) <= threshold;
-      const statusLabel = isLow ? 'credit faible' : 'suffisant';
+      const statusLabel = isLow ? 'faible credit faible' : 'suffisant';
       const digits = String(meter.formattedNumber ?? '').replace(/\D/g, '');
       const hay = normalizeText(
         [meter.name, meter.formattedNumber, digits, meter.balance, statusLabel].join(' | ')
@@ -147,16 +149,12 @@ export default function MetersListScreen({
               Ajoutez votre premier compteur Woyofal pour suivre votre solde et
               recharger à distance.
             </Text>
-            <Pressable
+            <BoutonPrincipal
+              label="+ Ajouter un compteur"
+              variant="principal"
               onPress={onAddMeterPress}
-              style={({ pressed }) => [
-                styles.emptyAddBtn,
-                pressed && styles.pressed,
-              ]}
-              accessibilityRole="button"
-            >
-              <Text style={styles.emptyAddBtnText}>+ Ajouter un compteur</Text>
-            </Pressable>
+              style={styles.emptyAddBtn}
+            />
           </View>
         ) : filteredMeters.length === 0 ? (
           <View style={styles.noMatchCard}>
@@ -205,21 +203,7 @@ export default function MetersListScreen({
                     </View>
 
                     <View style={styles.cardRight}>
-                      <View
-                        style={[
-                          styles.statusBadge,
-                          isLow ? styles.statusBadgeLow : styles.statusBadgeOk,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.statusText,
-                            isLow ? styles.statusTextLow : styles.statusTextOk,
-                          ]}
-                        >
-                          {isLow ? 'Crédit faible' : 'Suffisant'}
-                        </Text>
-                      </View>
+                      <MeterStatusBadge isLow={isLow} />
                       <IconChevronRightBlue width={16} height={16} />
                     </View>
                   </View>
@@ -377,29 +361,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  statusBadge: {
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-  },
-  statusBadgeOk: {
-    backgroundColor: '#ddf5e8',
-  },
-  statusBadgeLow: {
-    backgroundColor: '#fef3c7',
-  },
-  statusText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontWeight: '600',
-    fontSize: 12,
-    lineHeight: 18,
-  },
-  statusTextOk: {
-    color: '#15803d',
-  },
-  statusTextLow: {
-    color: '#92400e',
-  },
   cardBody: {
     gap: 4,
   },
@@ -455,18 +416,6 @@ const styles = StyleSheet.create({
   },
   emptyAddBtn: {
     marginTop: 4,
-    height: 48,
-    paddingHorizontal: 24,
-    borderRadius: 24,
-    backgroundColor: '#0047ab',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyAddBtnText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontWeight: '600',
-    fontSize: 14,
-    color: '#ffffff',
   },
   noMatchCard: {
     backgroundColor: '#ffffff',

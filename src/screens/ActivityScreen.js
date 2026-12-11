@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import IconMeterHouse from '../../assets/icon-meter-house.svg';
 import IconMeterShop from '../../assets/icon-meter-shop.svg';
 import BottomNavBar from '../components/BottomNavBar';
+import BoutonPrincipal from '../components/BoutonPrincipal';
 import TransactionDetailBottomSheet from '../components/TransactionDetailBottomSheet';
 import { formatFcfa } from '../utils/formatters';
 
@@ -272,21 +273,17 @@ export default function ActivityScreen({
 
   return (
     <View style={styles.screen}>
-      <ScrollView
-        style={styles.scrollArea}
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingTop: Math.max(topInset + 16, 48) },
+      {/* En-tête fixe : Activité + onglets segmentés */}
+      <View
+        style={[
+          styles.fixedTop,
+          { paddingTop: Math.max(topInset + 14, 44) },
         ]}
-        showsVerticalScrollIndicator={false}
-        bounces={false}
       >
-        {/* En-tête Activité */}
         <View style={styles.headerRow}>
           <Text style={styles.headerTitle}>Activité</Text>
         </View>
 
-        {/* Onglets segmentés : Historique / Statistiques */}
         <View style={styles.segmentedWrap}>
           <Pressable
             onPress={() => setActiveSegment('historique')}
@@ -326,6 +323,14 @@ export default function ActivityScreen({
             </Text>
           </Pressable>
         </View>
+      </View>
+
+      <ScrollView
+        style={styles.scrollArea}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+      >
 
         {activeSegment === 'historique' ? (
           <>
@@ -340,25 +345,13 @@ export default function ActivityScreen({
                 const isSelected =
                   normalizeText(selectedMeterFilter) === normalizeText(value);
                 return (
-                  <Pressable
+                  <BoutonPrincipal
                     key={label}
+                    label={label}
+                    variant={isSelected ? 'filtreActive' : 'filtreDesactive'}
                     onPress={() => setSelectedMeterFilter(value)}
-                    style={[
-                      styles.filterChip,
-                      isSelected && styles.filterChipActive,
-                    ]}
-                    accessibilityRole="button"
                     accessibilityState={{ selected: isSelected }}
-                  >
-                    <Text
-                      style={[
-                        styles.filterChipText,
-                        isSelected && styles.filterChipTextActive,
-                      ]}
-                    >
-                      {label}
-                    </Text>
-                  </Pressable>
+                  />
                 );
               })}
             </ScrollView>
@@ -442,28 +435,18 @@ export default function ActivityScreen({
               {PERIOD_OPTIONS.map((opt) => {
                 const isSelected = selectedPeriod === opt.id;
                 return (
-                  <Pressable
+                  <BoutonPrincipal
                     key={opt.id}
+                    label={opt.label}
+                    variant={isSelected ? 'filtreActive' : 'filtreDesactive'}
+                    compact
                     onPress={() => {
                       setSelectedPeriod(opt.id);
                       setSelectedBarIndex(5);
                     }}
-                    style={[
-                      styles.periodBtn,
-                      isSelected && styles.periodBtnActive,
-                    ]}
-                    accessibilityRole="button"
                     accessibilityState={{ selected: isSelected }}
-                  >
-                    <Text
-                      style={[
-                        styles.periodBtnText,
-                        isSelected && styles.periodBtnTextActive,
-                      ]}
-                    >
-                      {opt.label}
-                    </Text>
-                  </Pressable>
+                    style={styles.periodBtn}
+                  />
                 );
               })}
             </View>
@@ -659,11 +642,18 @@ const styles = StyleSheet.create({
     height: '100%',
     backgroundColor: '#f5f7fa',
   },
+  fixedTop: {
+    backgroundColor: '#f5f7fa',
+    paddingHorizontal: 16,
+    paddingBottom: 10,
+    gap: 12,
+  },
   scrollArea: {
     flex: 1,
   },
   scrollContent: {
     paddingHorizontal: 16,
+    paddingTop: 4,
     paddingBottom: 24,
     gap: 14,
   },
@@ -715,32 +705,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     paddingVertical: 2,
-  },
-  filterChip: {
-    minWidth: 66,
-    height: 44,
-    paddingHorizontal: 18,
-    borderRadius: 999,
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  filterChipActive: {
-    backgroundColor: '#0047ab',
-    borderColor: '#0047ab',
-  },
-  filterChipText: {
-    fontFamily: 'PlusJakartaSans_500Medium',
-    fontWeight: '500',
-    fontSize: 13,
-    color: '#64748b',
-  },
-  filterChipTextActive: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontWeight: '600',
-    color: '#ffffff',
   },
   monthSection: {
     gap: 10,
@@ -850,28 +814,6 @@ const styles = StyleSheet.create({
   },
   periodBtn: {
     flex: 1,
-    height: 46,
-    borderRadius: 12,
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  periodBtnActive: {
-    backgroundColor: '#0047ab',
-    borderColor: '#0047ab',
-  },
-  periodBtnText: {
-    fontFamily: 'PlusJakartaSans_500Medium',
-    fontWeight: '500',
-    fontSize: 13,
-    color: '#64748b',
-  },
-  periodBtnTextActive: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontWeight: '600',
-    color: '#ffffff',
   },
   kpiRow: {
     flexDirection: 'row',

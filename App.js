@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Alert,
+  BackHandler,
   Platform,
   Pressable,
   StyleSheet,
@@ -50,6 +51,7 @@ import ChangePasswordScreen from './src/screens/ChangePasswordScreen';
 import MeterInfoScreen from './src/screens/MeterInfoScreen';
 import LoginScreen from './src/screens/LoginScreen';
 import NotificationsScreen from './src/screens/NotificationsScreen';
+import TransactionSearchScreen from './src/screens/TransactionSearchScreen';
 import {
   clearPersistedState,
   loadPersistedState,
@@ -702,6 +704,13 @@ function MainApp() {
         };
       })
     );
+    setTransactions((prev) =>
+      prev.map((tx) =>
+        tx.meterId === updatedMeter.id
+          ? { ...tx, meterName: updatedMeter.name }
+          : tx
+      )
+    );
     setRoute('meter_detail');
   };
 
@@ -742,7 +751,7 @@ function MainApp() {
       setSelectedMeterId(meter.id);
     }
     setHomeInitialSearch(meter?.name || '');
-    setRoute('home');
+    setRoute('transaction_search');
   };
 
   // Après validation du moyen de paiement dans le bottom sheet -> simulation Wave
@@ -936,6 +945,65 @@ function MainApp() {
     setLastReceipt(receipt);
     setRoute('recharge_error');
   };
+
+  // Gestion native du bouton Retour Android (évite de fermer l'appli depuis un sous-écran)
+  useEffect(() => {
+    if (Platform.OS !== 'android') return undefined;
+    const onBackPress = () => {
+      switch (route) {
+        case 'recharge_processing':
+        case 'emergency_credit_processing':
+          return true;
+        case 'transaction_search':
+        case 'notifications':
+        case 'recharge':
+        case 'recharge_success':
+        case 'recharge_error':
+        case 'emergency_credit_success':
+        case 'meters':
+        case 'activity':
+        case 'settings':
+          setRoute('home');
+          return true;
+        case 'wave_unlock':
+        case 'wave_pay':
+          setRoute('recharge');
+          return true;
+        case 'meter_detail':
+          setRoute(meterDetailBackRoute || 'meters');
+          return true;
+        case 'edit_meter':
+        case 'meter_info':
+        case 'emergency_credit':
+          setRoute('meter_detail');
+          return true;
+        case 'emergency_credit_error':
+          setRoute('emergency_credit');
+          return true;
+        case 'change_password':
+          setRoute('settings');
+          return true;
+        case 'add_meter':
+          setRoute(addMeterReturnToHome ? 'home' : 'meters');
+          return true;
+        case 'register_otp':
+          setRoute('register_phone');
+          return true;
+        case 'register_phone':
+          setRoute('presentation');
+          return true;
+        case 'forgot_phone':
+        case 'forgot_otp':
+        case 'forgot_secret':
+          setRoute('login');
+          return true;
+        default:
+          return false;
+      }
+    };
+    const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+    return () => sub.remove();
+  }, [route, meterDetailBackRoute, addMeterReturnToHome]);
 
   const topInset = isWebDesktop ? 16 : insets.top;
   const bottomInset = isWebDesktop ? 16 : insets.bottom;
@@ -1370,6 +1438,21 @@ function MainApp() {
         );
       }
 
+      case 'transaction_search':
+        return (
+          <TransactionSearchScreen
+            meters={meters}
+            transactions={transactions}
+            initialQuery={homeInitialSearch}
+            onBack={() => {
+              setHomeInitialSearch('');
+              setRoute('home');
+            }}
+            topInset={topInset}
+            bottomInset={bottomInset}
+          />
+        );
+
       case 'home':
       default:
         if (meters.length === 0) {
@@ -1384,16 +1467,18 @@ function MainApp() {
         }
         return (
           <HomeWithMeterScreen
-            key={`home-${homeInitialSearch}`}
             meters={meters}
             transactions={transactions}
             selectedMeterId={selectedMeterId}
-            initialSearchQuery={homeInitialSearch}
             onSelectMeter={setSelectedMeterId}
             onOpenMeterDetail={(m) => handleOpenMeterDetail(m, 'home')}
             onAddMeterPress={handleOpenAddMeterFromHome}
             onRechargePress={handleOpenRecharge}
             onNotificationsPress={() => setRoute('notifications')}
+            onOpenTransactionSearch={() => {
+              setHomeInitialSearch('');
+              setRoute('transaction_search');
+            }}
             onSelectTab={handleSelectTab}
             topInset={topInset}
             bottomInset={bottomInset}

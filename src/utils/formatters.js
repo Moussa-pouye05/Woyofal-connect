@@ -1,3 +1,17 @@
+export const SENEGAL_MOBILE_PREFIXES = ['70', '71', '75', '76', '77', '78'];
+
+export function isValidSenegalPhone(digits = '') {
+  const clean = String(digits).replace(/\D/g, '');
+  return /^(70|71|75|76|77|78)\d{7}$/.test(clean);
+}
+
+export function hasInvalidSenegalPrefix(digits = '') {
+  const clean = String(digits).replace(/\D/g, '');
+  if (clean.length === 0) return false;
+  if (clean.length === 1) return clean[0] !== '7';
+  return !SENEGAL_MOBILE_PREFIXES.includes(clean.slice(0, 2));
+}
+
 export function formatSenegalPhone(digits = '') {
   const clean = String(digits).replace(/\D/g, '').slice(0, 9);
   const parts = [];

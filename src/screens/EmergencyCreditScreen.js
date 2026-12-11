@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import EmergencyCreditConfirmBottomSheet from '../components/EmergencyCreditConfirmBottomSheet';
+import BoutonPrincipal from '../components/BoutonPrincipal';
 
 /**
  * Écran Crédit d'urgence · Demande-crédit (Figma 374:12730 — 390×844)
@@ -103,30 +104,16 @@ export default function EmergencyCreditScreen({
         <View style={styles.spacer} />
 
         {/* Bouton principal */}
-        <Pressable
+        <BoutonPrincipal
+          label="Demander le crédit d’urgence"
+          variant="principal"
+          fullWidth
+          disabled={!isZeroBalance}
           onPress={() => {
             if (!isZeroBalance) return;
             setShowConfirmSheet(true);
           }}
-          disabled={!isZeroBalance}
-          style={({ pressed }) => [
-            styles.primaryBtn,
-            !isZeroBalance && styles.primaryBtnDisabled,
-            pressed && isZeroBalance && styles.pressed,
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel="Demander le crédit d’urgence"
-          accessibilityState={{ disabled: !isZeroBalance }}
-        >
-          <Text
-            style={[
-              styles.primaryBtnText,
-              !isZeroBalance && styles.primaryBtnTextDisabled,
-            ]}
-          >
-            Demander le crédit d’urgence
-          </Text>
-        </Pressable>
+        />
       </View>
 
       {/* Open Overlay · Confirmation de la demande (Figma 374:12839) */}
@@ -295,28 +282,5 @@ const styles = StyleSheet.create({
   },
   spacer: {
     flex: 1,
-  },
-  primaryBtn: {
-    width: '100%',
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#0047ab',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryBtnDisabled: {
-    backgroundColor: '#cbd5e1',
-  },
-  primaryBtnText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontWeight: '600',
-    fontSize: 14,
-    color: '#ffffff',
-  },
-  primaryBtnTextDisabled: {
-    color: '#64748b',
-  },
-  pressed: {
-    opacity: 0.9,
   },
 });

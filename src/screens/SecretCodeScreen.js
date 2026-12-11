@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import NumericKeypad from '../components/NumericKeypad';
+import BoutonPrincipal from '../components/BoutonPrincipal';
 
 const logoDark = require('../../assets/logo-dark.png');
 
@@ -205,21 +206,14 @@ export default function SecretCodeScreen({
       <View style={styles.bottomSection}>
         <NumericKeypad onDigit={handleDigit} onBackspace={handleBackspace} />
 
-        <Pressable
-          onPress={handlePrimaryAction}
+        <BoutonPrincipal
+          label={phase === 'create' ? 'Suivant' : 'Créer mon compte'}
+          variant="principal"
+          fullWidth
           disabled={!isComplete}
-          style={({ pressed }) => [
-            styles.ctaButton,
-            !isComplete && styles.ctaButtonDisabled,
-            isComplete && pressed && styles.ctaButtonPressed,
-          ]}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !isComplete }}
-        >
-          <Text style={styles.ctaText}>
-            {phase === 'create' ? 'Suivant' : 'Créer mon compte'}
-          </Text>
-        </Pressable>
+          onPress={handlePrimaryAction}
+          style={styles.ctaButton}
+        />
       </View>
     </View>
   );
@@ -372,25 +366,6 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   ctaButton: {
-    width: '100%',
     maxWidth: 328,
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: '#0047ab',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ctaButtonDisabled: {
-    opacity: 0.4,
-  },
-  ctaButtonPressed: {
-    opacity: 0.9,
-    transform: [{ scale: 0.99 }],
-  },
-  ctaText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontWeight: '700',
-    fontSize: 15,
-    color: '#ffffff',
   },
 });

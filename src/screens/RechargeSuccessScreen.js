@@ -1,6 +1,7 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import IconSuccessCheck from '../../assets/icon-success-check.svg';
+import BoutonPrincipal from '../components/BoutonPrincipal';
 import { formatFcfa } from '../utils/formatters';
 
 /**
@@ -93,17 +94,12 @@ export default function RechargeSuccessScreen({
       </View>
 
       {/* Bouton Retour à l'accueil */}
-      <Pressable
+      <BoutonPrincipal
+        label="Retour à l’accueil"
+        variant="principal"
+        fullWidth
         onPress={onBackHome}
-        style={({ pressed }) => [
-          styles.ctaButton,
-          pressed && styles.ctaButtonPressed,
-        ]}
-        accessibilityRole="button"
-        accessibilityLabel="Retour à l’accueil"
-      >
-        <Text style={styles.ctaText}>Retour à l’accueil</Text>
-      </Pressable>
+      />
     </View>
   );
 }
@@ -234,23 +230,5 @@ const styles = StyleSheet.create({
   },
   tabular: {
     fontVariant: ['tabular-nums'],
-  },
-  ctaButton: {
-    width: '100%',
-    height: 52,
-    borderRadius: 12,
-    backgroundColor: '#0047ab',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ctaButtonPressed: {
-    opacity: 0.9,
-    transform: [{ scale: 0.99 }],
-  },
-  ctaText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontWeight: '700',
-    fontSize: 15,
-    color: '#ffffff',
   },
 });

@@ -9,7 +9,12 @@ import {
 } from 'react-native';
 import FlagSenegal from '../../assets/flag-senegal.svg';
 import NumericKeypad from '../components/NumericKeypad';
-import { formatSenegalPhone } from '../utils/formatters';
+import BoutonPrincipal from '../components/BoutonPrincipal';
+import {
+  formatSenegalPhone,
+  hasInvalidSenegalPrefix,
+  isValidSenegalPhone,
+} from '../utils/formatters';
 
 const logoDark = require('../../assets/logo-dark.png');
 
@@ -30,7 +35,7 @@ export default function PhoneRegisterScreen({
   const [digits, setDigits] = useState(
     String(initialDigits).replace(/\D/g, '').slice(0, 9)
   );
-  const [errorType, setErrorType] = useState(null); // null | 'already_exists'
+  const [errorType, setErrorType] = useState(null); // null | 'invalid_format' | 'already_exists'
 
   useEffect(() => {
     const cleanInit = String(initialDigits).replace(/\D/g, '').slice(0, 9);
@@ -40,6 +45,10 @@ export default function PhoneRegisterScreen({
   }, [initialDigits]);
 
   const isComplete = digits.length === 9;
+  const isInvalidPrefix = hasInvalidSenegalPrefix(digits);
+  const isValidPhone = isValidSenegalPhone(digits);
+  const activeError =
+    errorType || (isInvalidPrefix ? 'invalid_format' : null);
 
   const handleDigit = (d) => {
     setErrorType(null);
@@ -53,7 +62,10 @@ export default function PhoneRegisterScreen({
 
   const handleNext = () => {
     const clean = digits.replace(/\D/g, '');
-    if (clean.length !== 9) return;
+    if (!isValidSenegalPhone(clean)) {
+      setErrorType('invalid_format');
+      return;
+    }
 
     if (mode === 'register' && existingNumbers.includes(clean)) {
       setErrorType('already_exists');
@@ -121,8 +133,8 @@ export default function PhoneRegisterScreen({
           <View
             style={[
               styles.inputBox,
-              digits.length > 0 && !errorType && styles.inputBoxActive,
-              errorType && styles.inputBoxError,
+              digits.length > 0 && !activeError && styles.inputBoxActive,
+              activeError && styles.inputBoxError,
             ]}
             accessibilityLabel={`Numéro de téléphone +221 ${formatted || 'vide'}`}
           >
@@ -146,7 +158,16 @@ export default function PhoneRegisterScreen({
             </Text>
           </View>
 
-          {errorType === 'already_exists' && (
+          {activeError === 'invalid_format' && (
+            <View style={styles.errorBanner} accessibilityRole="alert">
+              <Text style={styles.errorText}>
+                Numéro sénégalais invalide. Saisissez 9 chiffres commençant par
+                70, 71, 75, 76, 77 ou 78.
+              </Text>
+            </View>
+          )}
+
+          {activeError === 'already_exists' && (
             <View style={styles.errorBanner} accessibilityRole="alert">
               <Text style={styles.errorText}>
                 Ce numéro est déjà associé à un compte WoyofalConnect.
@@ -168,21 +189,15 @@ export default function PhoneRegisterScreen({
       <View style={styles.bottomSection}>
         <NumericKeypad onDigit={handleDigit} onBackspace={handleBackspace} />
 
-        <Pressable
-          onPress={handleNext}
-          disabled={!isComplete}
+        <BoutonPrincipal
+          label="Suivant"
+          variant="principal"
+          fullWidth
+          disabled={!isComplete || !isValidPhone}
           hitSlop={8}
-          style={({ pressed }) => [
-            styles.ctaButton,
-            !isComplete && styles.ctaButtonDisabled,
-            isComplete && pressed && styles.ctaButtonPressed,
-          ]}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !isComplete }}
-          accessibilityLabel="Suivant"
-        >
-          <Text style={styles.ctaText}>Suivant</Text>
-        </Pressable>
+          onPress={handleNext}
+          style={styles.ctaButton}
+        />
 
         {mode === 'reset' && (
           <Pressable
@@ -349,27 +364,7 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   ctaButton: {
-    width: '100%',
     maxWidth: 328,
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: '#0047ab',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ctaButtonDisabled: {
-    opacity: 0.4,
-  },
-  ctaButtonPressed: {
-    opacity: 0.9,
-    transform: [{ scale: 0.99 }],
-  },
-  ctaText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontWeight: '700',
-    fontSize: 15,
-    color: '#ffffff',
-    textAlign: 'center',
   },
   backToLoginBtn: {
     paddingVertical: 2,

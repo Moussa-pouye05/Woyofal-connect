@@ -1,15 +1,14 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import {
-  Animated,
-  Easing,
   Image,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { formatFcfa } from '../utils/formatters';
+import BottomSheetModal from './BottomSheetModal';
+import BoutonPrincipal from './BoutonPrincipal';
 
 const logoWave = require('../../assets/payment-wave.png');
 const logoOrangeMoney = require('../../assets/payment-orange-money.png');
@@ -38,7 +37,7 @@ const PAYMENT_METHODS = [
 
 /**
  * Bottom Sheet · Moyen de paiement (Figma 374:12573 — OPEN OVERLAY)
- * Glisse depuis le bas par-dessus l'écran de recharge assombri sans changer de page.
+ * Arrière-plan sombre bloquant tout clic extérieur et fermeture au clic en dehors.
  */
 export default function PaymentMethodBottomSheet({
   visible,
@@ -49,197 +48,96 @@ export default function PaymentMethodBottomSheet({
   onClose,
   bottomInset = 0,
 }) {
-  const [mounted, setMounted] = useState(visible);
-
-  const backdropOpacity = useRef(new Animated.Value(0)).current;
-  const sheetTranslateY = useRef(new Animated.Value(380)).current;
-
-  useEffect(() => {
-    if (visible) {
-      setMounted(true);
-      Animated.parallel([
-        Animated.timing(backdropOpacity, {
-          toValue: 1,
-          duration: 220,
-          easing: Easing.out(Easing.ease),
-          useNativeDriver: false,
-        }),
-        Animated.timing(sheetTranslateY, {
-          toValue: 0,
-          duration: 300,
-          easing: Easing.bezier(0.22, 1, 0.36, 1),
-          useNativeDriver: false,
-        }),
-      ]).start();
-    } else if (mounted) {
-      Animated.parallel([
-        Animated.timing(backdropOpacity, {
-          toValue: 0,
-          duration: 180,
-          easing: Easing.in(Easing.ease),
-          useNativeDriver: false,
-        }),
-        Animated.timing(sheetTranslateY, {
-          toValue: 380,
-          duration: 220,
-          easing: Easing.in(Easing.cubic),
-          useNativeDriver: false,
-        }),
-      ]).start(({ finished }) => {
-        if (finished) setMounted(false);
-      });
-    }
-  }, [visible, mounted, backdropOpacity, sheetTranslateY]);
-
-  if (!mounted) return null;
-
   return (
-    <View
-      style={styles.overlayRoot}
-      pointerEvents={visible ? 'auto' : 'none'}
-      accessibilityViewIsModal
+    <BottomSheetModal
+      visible={visible}
+      onClose={onClose}
+      backdropAccessibilityLabel="Fermer le choix du moyen de paiement"
+      sheetStyle={[
+        styles.sheet,
+        { paddingBottom: Math.max(bottomInset + 16, 24) },
+      ]}
     >
-      {/* Arrière-plan semi-transparent assombri : bloque tout clic derrière et ferme le modal sans changer de page */}
-      <Animated.View
-        style={[
-          styles.backdrop,
-          Platform.OS === 'web' ? { backdropFilter: 'blur(3px)' } : null,
-          { opacity: backdropOpacity },
-        ]}
+      {/* Poignée de fermeture */}
+      <Pressable
+        onPress={onClose}
+        style={styles.handleHitArea}
+        accessibilityRole="button"
+        accessibilityLabel="Fermer"
       >
-        <Pressable
-          style={styles.backdropTap}
-          onPress={onClose}
-          accessibilityRole="button"
-          accessibilityLabel="Fermer le choix du moyen de paiement"
-        />
-      </Animated.View>
+        <View style={styles.handleBar} />
+      </Pressable>
 
-      {/* Feuille glissante depuis le bas (Figma 374:12573) */}
-      <Animated.View
-        onStartShouldSetResponder={() => true}
-        style={[
-          styles.sheet,
-          {
-            paddingBottom: Math.max(bottomInset + 16, 24),
-            transform: [{ translateY: sheetTranslateY }],
-          },
-        ]}
-      >
-        {/* Poignée de fermeture */}
+      {/* En-tête : Moyen de paiement + bouton × */}
+      <View style={styles.headerRow}>
+        <Text style={styles.headerTitle}>Moyen de paiement</Text>
         <Pressable
           onPress={onClose}
-          style={styles.handleHitArea}
+          style={styles.closeBtn}
+          hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel="Fermer"
         >
-          <View style={styles.handleBar} />
+          <Text style={styles.closeIcon}>×</Text>
         </Pressable>
+      </View>
 
-        {/* En-tête : Moyen de paiement + bouton × */}
-        <View style={styles.headerRow}>
-          <Text style={styles.headerTitle}>Moyen de paiement</Text>
-          <Pressable
-            onPress={onClose}
-            style={styles.closeBtn}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Fermer"
-          >
-            <Text style={styles.closeIcon}>×</Text>
-          </Pressable>
-        </View>
+      {/* Liste des 3 moyens de paiement */}
+      <View style={styles.methodsList}>
+        {PAYMENT_METHODS.map((method) => {
+          const isSelected = selectedMethod === method.id;
+          return (
+            <Pressable
+              key={method.id}
+              onPress={() => onSelectMethod?.(method.id)}
+              style={({ pressed }) => [
+                styles.methodRow,
+                isSelected && styles.methodRowSelected,
+                pressed && styles.methodRowPressed,
+              ]}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: isSelected }}
+              accessibilityLabel={method.label}
+            >
+              <View style={styles.logoSlot}>
+                <Image
+                  source={method.logo}
+                  style={method.logoStyle}
+                  resizeMode="contain"
+                />
+              </View>
 
-        {/* Liste des 3 moyens de paiement */}
-        <View style={styles.methodsList}>
-          {PAYMENT_METHODS.map((method) => {
-            const isSelected = selectedMethod === method.id;
-            return (
-              <Pressable
-                key={method.id}
-                onPress={() => onSelectMethod?.(method.id)}
-                style={({ pressed }) => [
-                  styles.methodRow,
-                  isSelected && styles.methodRowSelected,
-                  pressed && styles.methodRowPressed,
+              <Text style={styles.methodLabel}>{method.label}</Text>
+
+              <View
+                style={[
+                  styles.radioOuter,
+                  isSelected && styles.radioOuterSelected,
                 ]}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: isSelected }}
-                accessibilityLabel={method.label}
               >
-                <View style={styles.logoSlot}>
-                  <Image
-                    source={method.logo}
-                    style={method.logoStyle}
-                    resizeMode="contain"
-                  />
-                </View>
+                {isSelected && <View style={styles.radioInner} />}
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
 
-                <Text style={styles.methodLabel}>{method.label}</Text>
-
-                <View
-                  style={[
-                    styles.radioOuter,
-                    isSelected && styles.radioOuterSelected,
-                  ]}
-                >
-                  {isSelected && <View style={styles.radioInner} />}
-                </View>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        {/* Bouton principal Payer X FCFA */}
-        <Pressable
-          onPress={() => onConfirmPayment?.(selectedMethod, amount)}
-          style={({ pressed }) => [
-            styles.payButton,
-            pressed && styles.payButtonPressed,
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel={`Payer ${formatFcfa(amount)} FCFA`}
-        >
-          <Text style={styles.payButtonText}>
-            Payer {formatFcfa(amount)} FCFA
-          </Text>
-        </Pressable>
-      </Animated.View>
-    </View>
+      {/* Bouton principal Payer X FCFA */}
+      <BoutonPrincipal
+        label={`Payer ${formatFcfa(amount)} FCFA`}
+        variant="principal"
+        fullWidth
+        onPress={() => onConfirmPayment?.(selectedMethod, amount)}
+      />
+    </BottomSheetModal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlayRoot: {
-    ...StyleSheet.absoluteFillObject,
-    zIndex: 60,
-    elevation: 60,
-    justifyContent: 'flex-end',
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-    zIndex: 1,
-    elevation: 1,
-    backgroundColor: 'rgba(10, 36, 99, 0.56)',
-  },
-  backdropTap: {
-    ...StyleSheet.absoluteFillObject,
-  },
   sheet: {
-    position: 'relative',
-    zIndex: 10,
-    width: '100%',
-    backgroundColor: '#ffffff',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
     paddingHorizontal: 16,
     paddingTop: 8,
     gap: 16,
-    shadowColor: '#0a2463',
-    shadowOffset: { width: 0, height: -6 },
-    shadowOpacity: 0.18,
-    shadowRadius: 16,
-    elevation: 24,
   },
   handleHitArea: {
     alignSelf: 'center',
@@ -332,24 +230,5 @@ const styles = StyleSheet.create({
     height: 11,
     borderRadius: 5.5,
     backgroundColor: '#0047ab',
-  },
-  payButton: {
-    width: '100%',
-    height: 52,
-    borderRadius: 12,
-    backgroundColor: '#0047ab',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  payButtonPressed: {
-    opacity: 0.9,
-    transform: [{ scale: 0.99 }],
-  },
-  payButtonText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontWeight: '700',
-    fontSize: 15,
-    color: '#ffffff',
-    fontVariant: ['tabular-nums'],
   },
 });

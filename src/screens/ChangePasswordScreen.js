@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -9,6 +9,9 @@ import {
   View,
 } from 'react-native';
 import IconChevronLeftBlue from '../../assets/icon-chevron-left-blue.svg';
+import BoutonPrincipal from '../components/BoutonPrincipal';
+
+const PASSWORD_SAVE_DELAY_MS = 1100;
 
 /**
  * Écran Modifier le mot de passe (Design System WoyofalConnect — 390×844)
@@ -33,6 +36,16 @@ export default function ChangePasswordScreen({
 
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  const saveTimerRef = useRef(null);
+  const doneTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      if (doneTimerRef.current) clearTimeout(doneTimerRef.current);
+    };
+  }, []);
 
   const canSubmit =
     oldPassword.trim().length > 0 &&
@@ -46,6 +59,7 @@ export default function ChangePasswordScreen({
   };
 
   const handleSubmit = () => {
+    if (isSaving || Boolean(successMessage)) return;
     setErrorMessage('');
     setSuccessMessage('');
 
@@ -73,10 +87,14 @@ export default function ChangePasswordScreen({
       return;
     }
 
-    setSuccessMessage('Votre mot de passe a été modifié avec succès.');
-    setTimeout(() => {
-      onPasswordChanged?.(newPassword);
-    }, 900);
+    setIsSaving(true);
+    saveTimerRef.current = setTimeout(() => {
+      setIsSaving(false);
+      setSuccessMessage('Votre mot de passe a été modifié avec succès.');
+      doneTimerRef.current = setTimeout(() => {
+        onPasswordChanged?.(newPassword);
+      }, 800);
+    }, PASSWORD_SAVE_DELAY_MS);
   };
 
   return (
@@ -96,9 +114,10 @@ export default function ChangePasswordScreen({
         {/* En-tête : Retour + Titre centré */}
         <View style={styles.headerRow}>
           <Pressable
-            onPress={onBack}
+            onPress={isSaving ? undefined : onBack}
+            disabled={isSaving}
             hitSlop={12}
-            style={styles.backBtn}
+            style={[styles.backBtn, isSaving && styles.disabledControl]}
             accessibilityRole="button"
             accessibilityLabel="Retour"
           >
@@ -122,6 +141,7 @@ export default function ChangePasswordScreen({
               <TextInput
                 value={oldPassword}
                 onChangeText={handleNumericChange(setOldPassword)}
+                editable={!isSaving}
                 onFocus={() => setFocusedField('old')}
                 onBlur={() => setFocusedField(null)}
                 placeholder="Ex : 1234"
@@ -161,6 +181,7 @@ export default function ChangePasswordScreen({
               <TextInput
                 value={newPassword}
                 onChangeText={handleNumericChange(setNewPassword)}
+                editable={!isSaving}
                 onFocus={() => setFocusedField('new')}
                 onBlur={() => setFocusedField(null)}
                 placeholder="Saisir uniquement des chiffres"
@@ -200,6 +221,7 @@ export default function ChangePasswordScreen({
               <TextInput
                 value={confirmPassword}
                 onChangeText={handleNumericChange(setConfirmPassword)}
+                editable={!isSaving}
                 onFocus={() => setFocusedField('confirm')}
                 onBlur={() => setFocusedField(null)}
                 placeholder="Confirmer avec les mêmes chiffres"
@@ -247,28 +269,15 @@ export default function ChangePasswordScreen({
         <View style={styles.spacer} />
 
         {/* Bouton Enregistrer */}
-        <Pressable
-          onPress={handleSubmit}
+        <BoutonPrincipal
+          label="Enregistrer le mot de passe"
+          loadingLabel="Modification en cours…"
+          variant="principal"
+          fullWidth
           disabled={!canSubmit || Boolean(successMessage)}
-          style={({ pressed }) => [
-            styles.primaryBtn,
-            (!canSubmit || Boolean(successMessage)) &&
-              styles.primaryBtnDisabled,
-            pressed && canSubmit && !successMessage && styles.pressed,
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel="Enregistrer le mot de passe"
-        >
-          <Text
-            style={[
-              styles.primaryBtnText,
-              (!canSubmit || Boolean(successMessage)) &&
-                styles.primaryBtnTextDisabled,
-            ]}
-          >
-            Enregistrer le mot de passe
-          </Text>
-        </Pressable>
+          loading={isSaving}
+          onPress={handleSubmit}
+        />
       </View>
     </KeyboardAvoidingView>
   );
@@ -401,27 +410,7 @@ const styles = StyleSheet.create({
   spacer: {
     flex: 1,
   },
-  primaryBtn: {
-    width: '100%',
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#0047ab',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryBtnDisabled: {
-    backgroundColor: '#cbd5e1',
-  },
-  primaryBtnText: {
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    fontWeight: '600',
-    fontSize: 14,
-    color: '#ffffff',
-  },
-  primaryBtnTextDisabled: {
-    color: '#64748b',
-  },
-  pressed: {
-    opacity: 0.9,
+  disabledControl: {
+    opacity: 0.45,
   },
 });

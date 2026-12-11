@@ -4,12 +4,14 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import PaymentMethodBottomSheet from '../components/PaymentMethodBottomSheet';
+import BoutonPrincipal from '../components/BoutonPrincipal';
 import { formatFcfa } from '../utils/formatters';
 
 const QUICK_AMOUNT_ROWS = [
@@ -94,14 +96,11 @@ export default function RechargeScreen({
       >
         <View
           style={[
-            styles.screen,
-            {
-              paddingTop: Math.max(topInset + 12, 32),
-              paddingBottom: Math.max(bottomInset + 16, 20),
-            },
+            styles.fixedHeader,
+            { paddingTop: Math.max(topInset + 12, 32) },
           ]}
         >
-          {/* En-tête · Recharger */}
+          {/* En-tête fixe · Recharger */}
           <View style={styles.headerRow}>
             <Pressable
               onPress={onBack}
@@ -114,7 +113,17 @@ export default function RechargeScreen({
             </Pressable>
             <Text style={styles.headerTitle}>Recharger</Text>
           </View>
+        </View>
 
+        <ScrollView
+          style={styles.flexOne}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: Math.max(bottomInset + 20, 28) },
+          ]}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
           {/* Carte compteur sélectionné */}
           <View style={styles.meterCard}>
             <Text style={styles.meterName}>{activeMeter.name}</Text>
@@ -134,35 +143,15 @@ export default function RechargeScreen({
                   {row.map((val) => {
                     const isSelected = activeAmount === val;
                     return (
-                      <Pressable
+                      <BoutonPrincipal
                         key={val}
+                        label={`${formatFcfa(val)} FCFA`}
+                        variant={isSelected ? 'prixActive' : 'prixDesactive'}
+                        compact
                         onPress={() => handleSelectPreset(val)}
-                        style={({ pressed }) => [
-                          styles.presetPill,
-                          isSelected && styles.presetPillSelected,
-                          pressed && !isSelected && styles.presetPillPressed,
-                        ]}
-                        accessibilityRole="button"
                         accessibilityState={{ selected: isSelected }}
-                        accessibilityLabel={`${formatFcfa(val)} FCFA`}
-                      >
-                        <Text
-                          style={[
-                            styles.presetValue,
-                            isSelected && styles.presetValueSelected,
-                          ]}
-                        >
-                          {formatFcfa(val)}
-                        </Text>
-                        <Text
-                          style={[
-                            styles.presetCurrency,
-                            isSelected && styles.presetCurrencySelected,
-                          ]}
-                        >
-                          FCFA
-                        </Text>
-                      </Pressable>
+                        style={styles.presetPill}
+                      />
                     );
                   })}
                 </View>
@@ -208,33 +197,20 @@ export default function RechargeScreen({
             </View>
 
             {/* Bouton Payer */}
-            <Pressable
-              onPress={handleOpenPaymentSheet}
-              disabled={!isAmountValid}
-              style={({ pressed }) => [
-                styles.payButton,
-                !isAmountValid && styles.payButtonDisabled,
-                isAmountValid && pressed && styles.payButtonPressed,
-              ]}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: !isAmountValid }}
-              accessibilityLabel={
-                isAmountValid ? `Payer ${formatFcfa(activeAmount)} FCFA` : 'Payer'
-              }
-            >
-              <Text
-                style={[
-                  styles.payButtonText,
-                  !isAmountValid && styles.payButtonTextDisabled,
-                ]}
-              >
-                {isAmountValid
+            <BoutonPrincipal
+              label={
+                isAmountValid
                   ? `Payer ${formatFcfa(activeAmount)} FCFA`
-                  : 'Payer'}
-              </Text>
-            </Pressable>
+                  : 'Payer'
+              }
+              variant="principal"
+              fullWidth
+              disabled={!isAmountValid}
+              onPress={handleOpenPaymentSheet}
+              style={styles.payButton}
+            />
           </View>
-        </View>
+        </ScrollView>
       </KeyboardAvoidingView>
 
       {/* Bottom Sheet Moyen de paiement (OPEN OVERLAY sans changer de page) */}
@@ -263,9 +239,15 @@ const styles = StyleSheet.create({
   flexOne: {
     flex: 1,
   },
-  screen: {
-    flex: 1,
+  fixedHeader: {
+    backgroundColor: '#f5f7fa',
     paddingHorizontal: 16,
+    paddingBottom: 6,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    paddingHorizontal: 16,
+    paddingTop: 8,
     gap: 16,
   },
   headerRow: {
@@ -352,41 +334,6 @@ const styles = StyleSheet.create({
   },
   presetPill: {
     flex: 1,
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: '#94a3b8',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 4,
-  },
-  presetPillSelected: {
-    backgroundColor: '#0047ab',
-    borderColor: '#0047ab',
-  },
-  presetPillPressed: {
-    backgroundColor: '#f8fafc',
-  },
-  presetValue: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontWeight: '700',
-    fontSize: 15,
-    lineHeight: 19,
-    color: '#0a2463',
-    fontVariant: ['tabular-nums'],
-  },
-  presetValueSelected: {
-    color: '#ffffff',
-  },
-  presetCurrency: {
-    fontFamily: 'PlusJakartaSans_400Regular',
-    fontSize: 10,
-    lineHeight: 13,
-    color: '#5f6b7a',
-  },
-  presetCurrencySelected: {
-    color: '#ffffff',
   },
   customLabel: {
     marginTop: 2,
@@ -454,29 +401,6 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   payButton: {
-    width: '100%',
-    height: 52,
-    borderRadius: 12,
-    backgroundColor: '#0047ab',
-    alignItems: 'center',
-    justifyContent: 'center',
     marginTop: 2,
-  },
-  payButtonDisabled: {
-    backgroundColor: '#e2e8f0',
-  },
-  payButtonPressed: {
-    opacity: 0.9,
-    transform: [{ scale: 0.99 }],
-  },
-  payButtonText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontWeight: '700',
-    fontSize: 15,
-    color: '#ffffff',
-    fontVariant: ['tabular-nums'],
-  },
-  payButtonTextDisabled: {
-    color: '#4b5563',
   },
 });

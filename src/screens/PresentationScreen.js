@@ -4,11 +4,11 @@ import {
   Easing,
   Image,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import BoutonPrincipal from '../components/BoutonPrincipal';
 import IconSmartphoneExchange from '../../assets/icon-smartphone-exchange.svg';
 import IconElectricMeter from '../../assets/icon-electric-meter.svg';
 import IconNotificationBell from '../../assets/icon-notification-bell.svg';
@@ -115,17 +115,13 @@ export default function PresentationScreen({
             ))}
           </View>
 
-          <Pressable
+          <BoutonPrincipal
+            label="Créer un compte"
+            variant="principal"
+            fullWidth
             onPress={onCreateAccount}
-            style={({ pressed }) => [
-              styles.ctaButton,
-              pressed && styles.ctaButtonPressed,
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel="Créer un compte"
-          >
-            <Text style={styles.ctaButtonText}>Créer un compte</Text>
-          </Pressable>
+            style={styles.ctaButton}
+          />
         </View>
       </Animated.View>
     </View>
@@ -214,23 +210,5 @@ const styles = StyleSheet.create({
   },
   ctaButton: {
     marginTop: 32,
-    height: 48,
-    width: '100%',
-    borderRadius: 12,
-    backgroundColor: '#0047ab',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ctaButtonPressed: {
-    opacity: 0.9,
-    transform: [{ scale: 0.99 }],
-  },
-  ctaButtonText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontWeight: '700',
-    fontSize: 15,
-    lineHeight: 20,
-    color: '#ffffff',
-    textAlign: 'center',
   },
 });

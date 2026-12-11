@@ -1,7 +1,8 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import IconEmptyHome from '../../assets/icon-empty-home.svg';
 import BottomNavBar from '../components/BottomNavBar';
+import BoutonPrincipal from '../components/BoutonPrincipal';
 
 /**
  * Écran Accueil · Aucun compteur (Figma 374:12445 — 390×844)
@@ -31,17 +32,12 @@ export default function HomeEmptyScreen({
           recharger en quelques secondes.
         </Text>
 
-        <Pressable
+        <BoutonPrincipal
+          label="Ajouter mon premier compteur"
+          variant="principal"
+          fullWidth
           onPress={onAddFirstMeter}
-          style={({ pressed }) => [
-            styles.ctaButton,
-            pressed && styles.ctaButtonPressed,
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel="Ajouter mon premier compteur"
-        >
-          <Text style={styles.ctaText}>Ajouter mon premier compteur</Text>
-        </Pressable>
+        />
 
         <View style={styles.infoCard}>
           <Text style={styles.infoText}>
@@ -97,24 +93,6 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     color: '#64748b',
     textAlign: 'center',
-  },
-  ctaButton: {
-    width: '100%',
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: '#0047ab',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ctaButtonPressed: {
-    opacity: 0.9,
-    transform: [{ scale: 0.99 }],
-  },
-  ctaText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontWeight: '700',
-    fontSize: 15,
-    color: '#ffffff',
   },
   infoCard: {
     width: '100%',

@@ -3,12 +3,14 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { formatMeterNumber } from '../utils/formatters';
+import BoutonPrincipal from '../components/BoutonPrincipal';
 
 const PRESET_NAMES = ['Maison', 'Boutique', 'Parent'];
 
@@ -147,7 +149,14 @@ export default function AddMeterScreen({
           )}
         </View>
 
-        {/* Contenu principal centré */}
+        {/* Contenu principal scrollable */}
+        <ScrollView
+          style={styles.scrollArea}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          bounces={false}
+          keyboardShouldPersistTaps="handled"
+        >
         <View style={styles.mainContent}>
           <View
             style={[
@@ -239,17 +248,15 @@ export default function AddMeterScreen({
               {availablePresets.map((preset) => {
                 const active = selectedPreset === preset;
                 return (
-                  <Pressable
+                  <BoutonPrincipal
                     key={preset}
+                    label={preset}
+                    variant={active ? 'filtreActive' : 'filtreDesactive'}
+                    compact
                     onPress={() => handleSelectPreset(preset)}
-                    style={[styles.chip, active && styles.chipActive]}
-                    accessibilityRole="button"
                     accessibilityState={{ selected: active }}
-                  >
-                    <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                      {preset}
-                    </Text>
-                  </Pressable>
+                    style={styles.chip}
+                  />
                 );
               })}
             </View>
@@ -261,22 +268,16 @@ export default function AddMeterScreen({
             </View>
           )}
         </View>
+        </ScrollView>
 
         {/* Bouton principal ancré en bas */}
-        <Pressable
-          onPress={handleSubmit}
+        <BoutonPrincipal
+          label="Associer le compteur"
+          variant="principal"
+          fullWidth
           disabled={isDuplicate}
-          style={({ pressed }) => [
-            styles.ctaButton,
-            isDuplicate && styles.ctaButtonDisabled,
-            !isDuplicate && pressed && styles.ctaButtonPressed,
-          ]}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: isDuplicate }}
-          accessibilityLabel="Associer le compteur"
-        >
-          <Text style={styles.ctaText}>Associer le compteur</Text>
-        </Pressable>
+          onPress={handleSubmit}
+        />
       </View>
     </KeyboardAvoidingView>
   );
@@ -329,6 +330,15 @@ const styles = StyleSheet.create({
   skipPlaceholder: {
     width: 48,
     height: 48,
+  },
+  scrollArea: {
+    flex: 1,
+    width: '100%',
+  },
+  scrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingVertical: 12,
   },
   mainContent: {
     width: '100%',
@@ -464,25 +474,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-start',
   },
   chip: {
-    minWidth: 90,
-    height: 36,
-    paddingHorizontal: 16,
-    borderRadius: 999,
-    backgroundColor: '#e2e8f0',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  chipActive: {
-    backgroundColor: '#0047ab',
-  },
-  chipText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontWeight: '700',
-    fontSize: 13,
-    color: '#0a2463',
-  },
-  chipTextActive: {
-    color: '#ffffff',
+    flex: 1,
   },
   errorBanner: {
     width: '100%',
@@ -500,26 +492,5 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     color: '#dc2626',
     textAlign: 'center',
-  },
-  ctaButton: {
-    width: '100%',
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: '#0047ab',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ctaButtonDisabled: {
-    opacity: 0.45,
-  },
-  ctaButtonPressed: {
-    opacity: 0.9,
-    transform: [{ scale: 0.99 }],
-  },
-  ctaText: {
-    fontFamily: 'PlusJakartaSans_700Bold',
-    fontWeight: '700',
-    fontSize: 15,
-    color: '#ffffff',
   },
 });

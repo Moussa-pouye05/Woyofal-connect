@@ -38,7 +38,7 @@ function computeSecondsLeft(targetTimestamp) {
  */
 export default function OtpVerificationScreen({
   phoneDigits,
-  expectedCode = '4829',
+  expectedCode = '2001',
   previousCodes = [],
   resendAvailableAt,
   otpExpiresAt,

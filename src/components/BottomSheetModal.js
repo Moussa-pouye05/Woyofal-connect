@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import {
   Animated,
   Easing,
@@ -16,30 +16,69 @@ import {
  *   barre de navigation) et bloque 100 % des clics extérieurs.
  * - Tout clic en dehors de la feuille ferme le bottom sheet (si dismissible=true).
  * - Gère également le bouton Retour matériel/gestuel Android.
+ * - Modes d'animation : 'slide' (240 ms) ou 'dissolve' (Fade / Dissolve 220 ms pour confirmations).
  * - Sur Web : reste contenu dans le cadre téléphone 390×844.
  */
 export default function BottomSheetModal({
   visible,
   onClose,
   dismissible = true,
+  animationMode = 'slide', // 'slide' | 'dissolve'
   backdropAccessibilityLabel = 'Fermer',
   sheetStyle,
   children,
 }) {
-  const translateY = useRef(new Animated.Value(360)).current;
+  const translateY = useRef(new Animated.Value(320)).current;
+  const sheetOpacity = useRef(new Animated.Value(1)).current;
+  const sheetScale = useRef(new Animated.Value(1)).current;
+  const wasVisibleRef = useRef(false);
 
-  useEffect(() => {
+  // Prépare l'état initial de l'animation avant la peinture (zéro scintillement)
+  if (visible && !wasVisibleRef.current) {
+    wasVisibleRef.current = true;
+    if (animationMode === 'dissolve') {
+      translateY.setValue(0);
+      sheetOpacity.setValue(0);
+      sheetScale.setValue(0.975);
+    } else {
+      translateY.setValue(320);
+      sheetOpacity.setValue(1);
+      sheetScale.setValue(1);
+    }
+  } else if (!visible && wasVisibleRef.current) {
+    wasVisibleRef.current = false;
+  }
+
+  useLayoutEffect(() => {
     if (!visible) return undefined;
-    translateY.setValue(360);
-    const anim = Animated.timing(translateY, {
-      toValue: 0,
-      duration: 240,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: Platform.OS !== 'web',
-    });
+    const useNativeDriver = Platform.OS !== 'web';
+
+    const anim =
+      animationMode === 'dissolve'
+        ? Animated.parallel([
+            Animated.timing(sheetOpacity, {
+              toValue: 1,
+              duration: 220,
+              easing: Easing.out(Easing.quad),
+              useNativeDriver,
+            }),
+            Animated.timing(sheetScale, {
+              toValue: 1,
+              duration: 220,
+              easing: Easing.out(Easing.cubic),
+              useNativeDriver,
+            }),
+          ])
+        : Animated.timing(translateY, {
+            toValue: 0,
+            duration: 240,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver,
+          });
+
     anim.start();
     return () => anim.stop();
-  }, [visible, translateY]);
+  }, [visible, animationMode, translateY, sheetOpacity, sheetScale]);
 
   if (!visible) return null;
 
@@ -63,10 +102,14 @@ export default function BottomSheetModal({
 
       {/* Feuille du bas : aucune superposition avec la zone de fermeture */}
       <Animated.View
+        renderToHardwareTextureAndroid
         style={[
           styles.sheetBase,
           sheetStyle,
-          { transform: [{ translateY }] },
+          {
+            opacity: sheetOpacity,
+            transform: [{ translateY }, { scale: sheetScale }],
+          },
         ]}
       >
         {children}

@@ -313,10 +313,12 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans_700Bold',
     fontWeight: '700',
     fontSize: 19,
-    lineHeight: 28,
+    lineHeight: 24,
     color: '#0a2463',
     textAlign: 'center',
     letterSpacing: -0.3,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
   headerRightSpacer: {
     width: 40,

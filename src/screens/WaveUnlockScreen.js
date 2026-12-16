@@ -7,6 +7,10 @@ import {
   Text,
   View,
 } from 'react-native';
+import {
+  authenticateWithBiometrics,
+  getBiometricStatus,
+} from '../utils/biometricAuth';
 
 const wavePenguin = require('../../assets/wave-penguin.png');
 const iconFingerprint = require('../../assets/icon-fingerprint.png');
@@ -28,8 +32,10 @@ export default function WaveUnlockScreen({
   bottomInset = 0,
 }) {
   const [pin, setPin] = useState('');
+  const [biometricMessage, setBiometricMessage] = useState('');
 
   const handleDigit = (d) => {
+    setBiometricMessage('');
     setPin((prev) => {
       if (prev.length >= 4) return prev;
       const next = prev + d;
@@ -41,7 +47,28 @@ export default function WaveUnlockScreen({
   };
 
   const handleBackspace = () => {
+    setBiometricMessage('');
     setPin((prev) => prev.slice(0, -1));
+  };
+
+  const handleFingerprintPress = async () => {
+    setBiometricMessage('');
+    const status = await getBiometricStatus();
+    if (!status.available) {
+      setBiometricMessage(
+        'Biométrie indisponible. Saisissez votre code à 4 chiffres.'
+      );
+      return;
+    }
+    const result = await authenticateWithBiometrics({
+      promptMessage: 'Déverrouiller Wave',
+      cancelLabel: 'Code secret',
+    });
+    if (result.success) {
+      onUnlocked?.();
+    } else if (!result.cancelled && result.message) {
+      setBiometricMessage(result.message);
+    }
   };
 
   // Support clavier physique sur Web
@@ -97,6 +124,12 @@ export default function WaveUnlockScreen({
             );
           })}
         </View>
+
+        {Boolean(biometricMessage) && (
+          <Text style={styles.biometricErrorText} accessibilityRole="alert">
+            {biometricMessage}
+          </Text>
+        )}
       </View>
 
       {/* Clavier numérique Wave épuré */}
@@ -146,7 +179,7 @@ export default function WaveUnlockScreen({
           </Pressable>
 
           <Pressable
-            onPress={pin.length > 0 ? handleBackspace : () => onUnlocked?.()}
+            onPress={pin.length > 0 ? handleBackspace : handleFingerprintPress}
             style={({ pressed }) => [
               styles.keyBtn,
               pressed && styles.keyBtnPressed,
@@ -218,6 +251,16 @@ const styles = StyleSheet.create({
   },
   dotFilled: {
     backgroundColor: '#1fc6f7',
+  },
+  biometricErrorText: {
+    marginTop: 14,
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontWeight: '500',
+    fontSize: 12,
+    lineHeight: 17,
+    color: '#dc2626',
+    textAlign: 'center',
+    paddingHorizontal: 12,
   },
   keypad: {
     width: '100%',

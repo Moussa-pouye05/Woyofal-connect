@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import IconBolt from '../../assets/icon-bolt.svg';
+import IconChevronLeftBlue from '../../assets/icon-chevron-left-blue.svg';
 import BoutonPrincipal from '../components/BoutonPrincipal';
 
 const FILTERS = [
@@ -14,11 +15,24 @@ const SECTIONS = [
   { id: 'yesterday', label: 'Hier' },
 ];
 
-function NotificationIcon({ type }) {
+function NotificationIcon({ type, severity }) {
   if (type === 'low_credit') {
+    const isCritical = severity === 'critical';
     return (
-      <View style={[styles.iconCircle, styles.iconCircleAlert]}>
-        <Text style={styles.iconAlertGlyph}>!</Text>
+      <View
+        style={[
+          styles.iconCircle,
+          isCritical ? styles.iconCircleCritical : styles.iconCircleAlert,
+        ]}
+      >
+        <Text
+          style={[
+            styles.iconAlertGlyph,
+            isCritical && styles.iconCriticalGlyph,
+          ]}
+        >
+          !
+        </Text>
       </View>
     );
   }
@@ -94,7 +108,7 @@ export default function NotificationsScreen({
             accessibilityRole="button"
             accessibilityLabel="Retour à l’accueil"
           >
-            <Text style={styles.backChevron}>‹</Text>
+            <IconChevronLeftBlue width={24} height={24} />
           </Pressable>
 
           <Text style={styles.headerTitle}>Notifications</Text>
@@ -176,7 +190,7 @@ export default function NotificationsScreen({
                     accessibilityLabel={item.title}
                   >
                     <View style={styles.cardMainRow}>
-                      <NotificationIcon type={item.type} />
+                      <NotificationIcon type={item.type} severity={item.severity} />
 
                       <View style={styles.cardBody}>
                         <View style={styles.cardHeaderRow}>
@@ -273,20 +287,16 @@ const styles = StyleSheet.create({
   headerRightSpacer: {
     width: 44,
   },
-  backChevron: {
-    fontFamily: 'PlusJakartaSans_400Regular',
-    fontSize: 34,
-    lineHeight: 38,
-    color: '#0047ab',
-  },
   headerTitle: {
     flex: 1,
     fontFamily: 'PlusJakartaSans_700Bold',
     fontWeight: '700',
     fontSize: 19,
-    lineHeight: 26,
+    lineHeight: 24,
     color: '#0a2463',
     textAlign: 'center',
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
   controlsRow: {
     flexDirection: 'row',
@@ -365,6 +375,9 @@ const styles = StyleSheet.create({
   iconCircleAlert: {
     backgroundColor: '#fef3c7',
   },
+  iconCircleCritical: {
+    backgroundColor: '#fee2e2',
+  },
   iconCircleSuccess: {
     backgroundColor: '#dcfce7',
   },
@@ -377,6 +390,9 @@ const styles = StyleSheet.create({
     fontSize: 20,
     lineHeight: 24,
     color: '#d97706',
+  },
+  iconCriticalGlyph: {
+    color: '#dc2626',
   },
   iconSuccessGlyph: {
     fontFamily: 'PlusJakartaSans_700Bold',

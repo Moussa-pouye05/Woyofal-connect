@@ -62,6 +62,7 @@ export default function RemoveMeterBottomSheet({
       visible={visible}
       onClose={handleSafeClose}
       dismissible={!isRemoving}
+      animationMode="dissolve"
       backdropAccessibilityLabel="Fermer la confirmation de suppression"
       sheetStyle={[
         styles.sheet,

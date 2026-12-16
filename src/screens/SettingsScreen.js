@@ -3,6 +3,7 @@ import {
   Animated,
   Easing,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -10,9 +11,18 @@ import {
 import IconPadlock from '../../assets/icon-padlock.svg';
 import IconChevronRightGray from '../../assets/icon-chevron-right-gray.svg';
 import IconFingerprintOutline from '../../assets/icon-fingerprint-outline.svg';
+import IconBell from '../../assets/icon-bell.svg';
 import BottomNavBar from '../components/BottomNavBar';
 import BottomSheetModal from '../components/BottomSheetModal';
 import BoutonPrincipal from '../components/BoutonPrincipal';
+import {
+  authenticateWithBiometrics,
+  getBiometricStatus,
+} from '../utils/biometricAuth';
+import {
+  requestNotificationPermission,
+  scheduleTestReminder,
+} from '../utils/localNotifications';
 
 /**
  * Écran Paramètres · Sécurité du compte (Figma 374:15293 — 390×844)
@@ -24,6 +34,9 @@ import BoutonPrincipal from '../components/BoutonPrincipal';
 export default function SettingsScreen({
   biometricEnabled = true,
   onToggleBiometric,
+  remindersEnabled = true,
+  onToggleReminders,
+  primaryMeter = null,
   passwordUpdatedLabel = 'Dernière modification récente',
   onChangePasswordPress,
   onLogout,
@@ -32,9 +45,108 @@ export default function SettingsScreen({
   bottomInset = 0,
 }) {
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [biometricStatus, setBiometricStatus] = useState({
+    available: true,
+    label: 'Empreinte ou Face ID',
+    reason: '',
+  });
+  const [biometricNotice, setBiometricNotice] = useState('');
+  const [reminderFeedback, setReminderFeedback] = useState('');
+  const [checkingBiometric, setCheckingBiometric] = useState(false);
+  const [checkingReminder, setCheckingReminder] = useState(false);
   const thumbAnim = useRef(
     new Animated.Value(biometricEnabled ? 1 : 0)
   ).current;
+  const reminderThumbAnim = useRef(
+    new Animated.Value(remindersEnabled ? 1 : 0)
+  ).current;
+
+  useEffect(() => {
+    Animated.timing(reminderThumbAnim, {
+      toValue: remindersEnabled ? 1 : 0,
+      duration: 180,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
+  }, [remindersEnabled, reminderThumbAnim]);
+
+  const handleToggleRemindersPress = async () => {
+    if (checkingReminder) return;
+    setReminderFeedback('');
+
+    if (remindersEnabled) {
+      onToggleReminders?.(false);
+      return;
+    }
+
+    setCheckingReminder(true);
+    try {
+      const perm = await requestNotificationPermission();
+      if (!perm.granted) {
+        setReminderFeedback(
+          'Autorisez les notifications dans les réglages du téléphone pour activer les rappels.'
+        );
+        return;
+      }
+      onToggleReminders?.(true);
+      setReminderFeedback('Rappels hors application activés.');
+    } finally {
+      setCheckingReminder(false);
+    }
+  };
+
+  const handleTestReminderPress = async () => {
+    setReminderFeedback('');
+    const result = await scheduleTestReminder(primaryMeter);
+    setReminderFeedback(result.message);
+  };
+
+  useEffect(() => {
+    let mounted = true;
+    getBiometricStatus().then((status) => {
+      if (mounted) {
+        setBiometricStatus(status);
+      }
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const handleToggleBiometricPress = async () => {
+    if (checkingBiometric) return;
+    setBiometricNotice('');
+
+    // Désactivation immédiate sans re-demander la biométrie
+    if (biometricEnabled) {
+      onToggleBiometric?.(false);
+      return;
+    }
+
+    setCheckingBiometric(true);
+    try {
+      const status = await getBiometricStatus();
+      setBiometricStatus(status);
+      if (!status.available) {
+        setBiometricNotice(
+          status.reason || 'La biométrie n’est pas disponible sur cet appareil.'
+        );
+        return;
+      }
+
+      const authResult = await authenticateWithBiometrics({
+        promptMessage: 'Activer le déverrouillage biométrique',
+        cancelLabel: 'Annuler',
+      });
+      if (authResult.success) {
+        onToggleBiometric?.(true);
+      } else if (!authResult.cancelled && authResult.message) {
+        setBiometricNotice(authResult.message);
+      }
+    } finally {
+      setCheckingBiometric(false);
+    }
+  };
 
   useEffect(() => {
     Animated.timing(thumbAnim, {
@@ -55,6 +167,16 @@ export default function SettingsScreen({
     outputRange: ['#cbd5e1', '#0047ab'],
   });
 
+  const reminderThumbTranslateX = reminderThumbAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, 22],
+  });
+
+  const reminderTrackBg = reminderThumbAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['#cbd5e1', '#0047ab'],
+  });
+
   return (
     <View style={styles.screen}>
       <View
@@ -63,11 +185,17 @@ export default function SettingsScreen({
           { paddingTop: Math.max(topInset + 14, 44) },
         ]}
       >
-        {/* En-tête : Titre centré */}
+        {/* En-tête : Titre centré (fixe) */}
         <View style={styles.headerRow}>
           <Text style={styles.headerTitle}>Sécurité du compte</Text>
         </View>
 
+        <ScrollView
+          style={styles.scrollArea}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          bounces={false}
+        >
         {/* Carte Paramètres de sécurité (Figma 374:15302) */}
         <View style={styles.card}>
           {/* Ligne 1 : Modifier le mot de passe */}
@@ -94,7 +222,8 @@ export default function SettingsScreen({
 
           {/* Ligne 2 : Déverrouillage biométrique */}
           <Pressable
-            onPress={() => onToggleBiometric?.(!biometricEnabled)}
+            onPress={handleToggleBiometricPress}
+            disabled={checkingBiometric}
             style={styles.optionRow}
             accessibilityRole="switch"
             accessibilityLabel="Déverrouillage biométrique"
@@ -106,7 +235,11 @@ export default function SettingsScreen({
                 <Text style={styles.optionTitle}>
                   Déverrouillage biométrique
                 </Text>
-                <Text style={styles.optionSubtitle}>Empreinte ou Face ID</Text>
+                <Text style={styles.optionSubtitle}>
+                  {biometricStatus.available
+                    ? biometricStatus.label
+                    : 'Non configuré sur cet appareil'}
+                </Text>
               </View>
             </View>
 
@@ -121,7 +254,65 @@ export default function SettingsScreen({
               />
             </Animated.View>
           </Pressable>
+
+          <View style={styles.divider} />
+
+          {/* Ligne 3 : Rappels hors application (Notifications) */}
+          <Pressable
+            onPress={handleToggleRemindersPress}
+            disabled={checkingReminder}
+            style={styles.optionRow}
+            accessibilityRole="switch"
+            accessibilityLabel="Rappels hors application"
+            accessibilityState={{ checked: remindersEnabled }}
+          >
+            <View style={styles.optionLeft}>
+              <IconBell width={22} height={22} />
+              <View style={styles.optionTextCol}>
+                <Text style={styles.optionTitle}>
+                  Rappels crédit faible
+                </Text>
+                <Text style={styles.optionSubtitle}>
+                  Alertes hors appli : 15, 10 et 5 kWh
+                </Text>
+              </View>
+            </View>
+
+            <Animated.View
+              style={[styles.toggleTrack, { backgroundColor: reminderTrackBg }]}
+            >
+              <Animated.View
+                style={[
+                  styles.toggleThumb,
+                  { transform: [{ translateX: reminderThumbTranslateX }] },
+                ]}
+              />
+            </Animated.View>
+          </Pressable>
         </View>
+
+        <Pressable
+          onPress={handleTestReminderPress}
+          hitSlop={8}
+          style={({ pressed }) => [
+            styles.testReminderBtn,
+            pressed && { opacity: 0.72 },
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Tester un rappel de notification dans 5 secondes"
+        >
+          <Text style={styles.testReminderText}>
+            Tester un rappel crédit faible (dans 5 s)
+          </Text>
+        </Pressable>
+
+        {Boolean(biometricNotice || reminderFeedback) && (
+          <View style={styles.biometricNoticeBox} accessibilityRole="alert">
+            <Text style={styles.biometricNoticeText}>
+              {reminderFeedback || biometricNotice}
+            </Text>
+          </View>
+        )}
 
         {/* Note de pied de section (Figma 374:15344) */}
         <Text style={styles.footerNote}>
@@ -140,6 +331,7 @@ export default function SettingsScreen({
           accessibilityLabel="Se déconnecter"
           style={styles.logoutBtn}
         />
+        </ScrollView>
       </View>
 
       <BottomNavBar
@@ -152,6 +344,7 @@ export default function SettingsScreen({
       <BottomSheetModal
         visible={showLogoutConfirm}
         onClose={() => setShowLogoutConfirm(false)}
+        animationMode="dissolve"
         backdropAccessibilityLabel="Fermer la confirmation de déconnexion"
         sheetStyle={[
           styles.sheet,
@@ -308,8 +501,47 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     paddingHorizontal: 16,
   },
+  biometricNoticeBox: {
+    width: '100%',
+    backgroundColor: '#fef3c7',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  testReminderBtn: {
+    alignSelf: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: '#e8f0fe',
+    borderWidth: 1,
+    borderColor: '#bfdbfe',
+  },
+  testReminderText: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontWeight: '600',
+    fontSize: 12.5,
+    lineHeight: 17,
+    color: '#0047ab',
+  },
+  biometricNoticeText: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontWeight: '500',
+    fontSize: 12.5,
+    lineHeight: 18,
+    color: '#92400e',
+    textAlign: 'center',
+  },
   spacer: {
     flex: 1,
+  },
+  scrollArea: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    gap: 16,
+    paddingBottom: 4,
   },
   logoutBtn: {
     marginBottom: 20,

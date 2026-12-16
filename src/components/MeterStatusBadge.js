@@ -1,24 +1,53 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { getMeterStatusInfo } from '../utils/meterStatus';
 
 /**
  * Badge de statut compact partagé (Accueil carte bleu marine + Liste des compteurs)
- * Libellés stricts : « Suffisant » ou « Faible »
+ * - > 30 kWh       : « Suffisant » (vert)
+ * - 15 à 30 kWh    : « Faible » (ambre/jaune)
+ * - < 15 kWh       : « Très faible » (rouge)
  */
-export default function MeterStatusBadge({ isLow = false, style }) {
+export default function MeterStatusBadge({
+  balance,
+  level,
+  isLow,
+  style,
+}) {
+  let resolvedLevel = level;
+  if (!resolvedLevel) {
+    if (balance !== undefined && balance !== null) {
+      resolvedLevel = getMeterStatusInfo(balance).level;
+    } else {
+      resolvedLevel = isLow ? 'low' : 'sufficient';
+    }
+  }
+
+  const label =
+    resolvedLevel === 'very_low'
+      ? 'Très faible'
+      : resolvedLevel === 'low'
+        ? 'Faible'
+        : 'Suffisant';
+
+  const badgeStyle =
+    resolvedLevel === 'very_low'
+      ? styles.badgeVeryLow
+      : resolvedLevel === 'low'
+        ? styles.badgeLow
+        : styles.badgeOk;
+
+  const textStyle =
+    resolvedLevel === 'very_low'
+      ? styles.textVeryLow
+      : resolvedLevel === 'low'
+        ? styles.textLow
+        : styles.textOk;
+
   return (
-    <View
-      style={[
-        styles.badge,
-        isLow ? styles.badgeLow : styles.badgeOk,
-        style,
-      ]}
-    >
-      <Text
-        style={[styles.text, isLow ? styles.textLow : styles.textOk]}
-        numberOfLines={1}
-      >
-        {isLow ? 'Faible' : 'Suffisant'}
+    <View style={[styles.badge, badgeStyle, style]}>
+      <Text style={[styles.text, textStyle]} numberOfLines={1}>
+        {label}
       </Text>
     </View>
   );
@@ -39,6 +68,9 @@ const styles = StyleSheet.create({
   badgeLow: {
     backgroundColor: '#fef3c7',
   },
+  badgeVeryLow: {
+    backgroundColor: '#fee2e2',
+  },
   text: {
     fontFamily: 'PlusJakartaSans_700Bold',
     fontWeight: '700',
@@ -52,5 +84,8 @@ const styles = StyleSheet.create({
   },
   textLow: {
     color: '#92400e',
+  },
+  textVeryLow: {
+    color: '#dc2626',
   },
 });

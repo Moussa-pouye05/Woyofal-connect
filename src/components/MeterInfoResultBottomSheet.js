@@ -26,6 +26,7 @@ export default function MeterInfoResultBottomSheet({
     <BottomSheetModal
       visible={visible}
       onClose={onClose}
+      animationMode="dissolve"
       backdropAccessibilityLabel="Fermer le résultat"
       sheetStyle={[
         styles.sheet,

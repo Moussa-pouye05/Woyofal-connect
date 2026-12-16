@@ -25,6 +25,7 @@ export default function EmergencyCreditConfirmBottomSheet({
     <BottomSheetModal
       visible={visible}
       onClose={onClose}
+      animationMode="dissolve"
       backdropAccessibilityLabel="Fermer la confirmation du crédit d’urgence"
       sheetStyle={[
         styles.sheet,

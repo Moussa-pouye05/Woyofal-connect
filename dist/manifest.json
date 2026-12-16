@@ -1,0 +1,20 @@
+{
+  "name": "Woyofal Connect",
+  "short_name": "Woyofal",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0047ab",
+  "theme_color": "#0047ab",
+  "icons": [
+    {
+      "src": "/favicon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/app-icon.png",
+      "sizes": "1024x1024",
+      "type": "image/png"
+    }
+  ]
+}

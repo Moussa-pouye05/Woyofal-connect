@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import IconSearch from '../../assets/icon-search.svg';
+import IconChevronLeftBlue from '../../assets/icon-chevron-left-blue.svg';
 import IconMeterHouse from '../../assets/icon-meter-house.svg';
 import IconMeterShop from '../../assets/icon-meter-shop.svg';
 import BoutonPrincipal from '../components/BoutonPrincipal';
@@ -94,7 +95,7 @@ export default function TransactionSearchScreen({
             accessibilityRole="button"
             accessibilityLabel="Retour"
           >
-            <Text style={styles.backChevron}>‹</Text>
+            <IconChevronLeftBlue width={24} height={24} />
           </Pressable>
           <Text style={styles.headerTitle}>Rechercher une transaction</Text>
           <View style={styles.headerSpacer} />
@@ -283,12 +284,6 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     justifyContent: 'center',
   },
-  backChevron: {
-    fontFamily: 'PlusJakartaSans_400Regular',
-    fontSize: 34,
-    lineHeight: 38,
-    color: '#0047ab',
-  },
   headerTitle: {
     flex: 1,
     fontFamily: 'PlusJakartaSans_700Bold',
@@ -297,6 +292,8 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     color: '#0a2463',
     textAlign: 'center',
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
   headerSpacer: {
     width: 36,

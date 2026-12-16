@@ -25,6 +25,7 @@ import {
 } from '@expo-google-fonts/plus-jakarta-sans';
 
 import SplashScreen from './src/components/SplashScreen';
+import ScreenTransitionView from './src/components/ScreenTransitionView';
 import PresentationScreen from './src/screens/PresentationScreen';
 import PhoneRegisterScreen from './src/screens/PhoneRegisterScreen';
 import OtpVerificationScreen from './src/screens/OtpVerificationScreen';
@@ -57,11 +58,100 @@ import {
   loadPersistedState,
   savePersistedState,
 } from './src/utils/authStorage';
+import {
+  getMeterStatusInfo,
+  getTriggeredLowCreditStages,
+  LOW_CREDIT_NOTIFICATION_STAGES,
+  parseKwh,
+} from './src/utils/meterStatus';
+import {
+  requestNotificationPermission,
+  sendImmediateSystemNotification,
+  subscribeToNotificationResponses,
+  syncBackgroundReminders,
+} from './src/utils/localNotifications';
+
+const TAB_ORDER = {
+  home: 0,
+  meters: 1,
+  activity: 2,
+  settings: 3,
+};
+
+const ROUTE_DEPTH = {
+  splash: 0,
+  presentation: 0,
+  login: 0,
+  home: 0,
+  meters: 0,
+  activity: 0,
+  settings: 0,
+  register_phone: 1,
+  forgot_phone: 1,
+  add_meter: 1,
+  notifications: 1,
+  transaction_search: 1,
+  recharge: 1,
+  recharge_processing: 1,
+  recharge_success: 1,
+  recharge_error: 1,
+  meter_detail: 1,
+  change_password: 1,
+  register_otp: 2,
+  forgot_otp: 2,
+  wave_unlock: 2,
+  edit_meter: 2,
+  meter_info: 2,
+  emergency_credit: 2,
+  emergency_credit_processing: 2,
+  emergency_credit_success: 2,
+  emergency_credit_error: 2,
+  register_secret: 3,
+  forgot_secret: 3,
+  wave_pay: 3,
+};
+
+const DISSOLVE_ROUTES = new Set([
+  'presentation',
+  'notifications',
+  'recharge_processing',
+  'recharge_success',
+  'recharge_error',
+  'emergency_credit_processing',
+  'emergency_credit_success',
+  'emergency_credit_error',
+]);
+
+function resolveRouteTransition(prevRoute, nextRoute) {
+  if (!prevRoute || prevRoute === nextRoute) return 'none';
+
+  // Apparition douce (Fade / Dissolve) pour splash, connexion/déconnexion, notifications, confirmations et succès
+  if (
+    prevRoute === 'splash' ||
+    nextRoute === 'login' ||
+    (prevRoute === 'login' && nextRoute === 'home') ||
+    DISSOLVE_ROUTES.has(nextRoute)
+  ) {
+    return 'dissolve';
+  }
+
+  // Glissement directionnel fluide lors du changement d'onglet (Accueil ↔ Compteurs ↔ Activité ↔ Paramètres)
+  if (prevRoute in TAB_ORDER && nextRoute in TAB_ORDER) {
+    return TAB_ORDER[nextRoute] > TAB_ORDER[prevRoute]
+      ? 'tab_next'
+      : 'tab_prev';
+  }
+
+  // Move In (ouverture page secondaire / détail) vs Move Out (retour page précédente)
+  const prevDepth = ROUTE_DEPTH[prevRoute] ?? 0;
+  const nextDepth = ROUTE_DEPTH[nextRoute] ?? 0;
+  return nextDepth < prevDepth ? 'move_out' : 'move_in';
+}
 
 const STEP_DELAYS_MS = [350, 650, 650];
 const PRESENTATION_TRANSITION_DELAY_MS = 900;
 const PAYMENT_PROCESSING_DELAY_MS = 3000;
-const DEFAULT_OTP_CODE = '4829';
+const DEFAULT_OTP_CODE = '2001';
 const OTP_RESEND_COOLDOWN_MS = 45 * 1000; // 45 s avant de pouvoir renvoyer un SMS non reçu
 const OTP_EXPIRATION_MS = 5 * 60 * 1000; // 5 min de validité réelle du code OTP reçu
 const SECRET_SESSION_TTL_MS = 10 * 60 * 1000;
@@ -78,48 +168,20 @@ function generateNextOtpCode(currentCode, previousCodes = []) {
 const PAYMENT_LABELS = {
   wave: 'Wave',
   orange_money: 'Orange Money',
-  kodo: 'Kodo',
+  yas: 'Yas',
 };
 
+const LEGACY_DEMO_NOTIFICATION_IDS = new Set([
+  'notif-low-credit',
+  'notif-low-credit-5',
+  'notif-low-credit-10',
+  'notif-low-credit-15',
+  'notif-recharge-confirmed',
+  'notif-emergency-credit',
+]);
+
 function createInitialNotifications() {
-  return [
-    {
-      id: 'notif-low-credit',
-      type: 'low_credit',
-      category: 'alertes',
-      section: 'today',
-      unread: true,
-      hidden: false,
-      title: 'Alerte crédit faible',
-      description: 'Boutique · Solde estimé à 3,2 kWh (< 5 kWh).',
-      timeLabel: '10:32',
-      meterName: 'Boutique',
-    },
-    {
-      id: 'notif-recharge-confirmed',
-      type: 'recharge',
-      category: 'recharges',
-      section: 'today',
-      unread: true,
-      hidden: false,
-      title: 'Recharge confirmée',
-      description: 'Boutique · 5 000 FCFA (42,6 kWh) chargés via Wave.',
-      timeLabel: '09:15',
-      meterName: 'Boutique',
-    },
-    {
-      id: 'notif-emergency-credit',
-      type: 'emergency',
-      category: 'alertes',
-      section: 'yesterday',
-      unread: false,
-      hidden: false,
-      title: 'Crédit d’urgence activé',
-      description: 'Maison · Votre crédit d’urgence a été activé à distance.',
-      timeLabel: '18:40',
-      meterName: 'Maison',
-    },
-  ];
+  return [];
 }
 
 function formatTimeNowHHMM() {
@@ -164,6 +226,14 @@ function MainApp() {
   const [isHydrated, setIsHydrated] = useState(false);
   const [splashDone, setSplashDone] = useState(false);
   const [route, setRoute] = useState('splash');
+  const prevRouteRef = useRef('splash');
+  const lastTransitionRef = useRef('none');
+  if (prevRouteRef.current !== route) {
+    lastTransitionRef.current = resolveRouteTransition(prevRouteRef.current, route);
+    prevRouteRef.current = route;
+  }
+  const routeTransition = lastTransitionRef.current;
+  const triggeredLowAlertKeysRef = useRef(new Set());
   const [splashStep, setSplashStep] = useState(1);
   const [splashRunId, setSplashRunId] = useState(0);
 
@@ -195,11 +265,13 @@ function MainApp() {
   const [lastEmergencyReceipt, setLastEmergencyReceipt] = useState(null);
   const [userPassword, setUserPassword] = useState('');
   const [biometricEnabled, setBiometricEnabled] = useState(true);
+  const [remindersEnabled, setRemindersEnabled] = useState(true);
   const [passwordUpdatedLabel, setPasswordUpdatedLabel] = useState(
     'Dernière modification récente'
   );
   const [notifications, setNotifications] = useState(createInitialNotifications);
   const [rechargeMeterOverride, setRechargeMeterOverride] = useState(null);
+  const hasRequestedNotifPermRef = useRef(false);
 
   // 1) Restauration de l'état persistant au lancement de l'application
   useEffect(() => {
@@ -225,6 +297,9 @@ function MainApp() {
         if (typeof saved.biometricEnabled === 'boolean') {
           setBiometricEnabled(saved.biometricEnabled);
         }
+        if (typeof saved.remindersEnabled === 'boolean') {
+          setRemindersEnabled(saved.remindersEnabled);
+        }
         if (typeof saved.passwordUpdatedLabel === 'string') {
           setPasswordUpdatedLabel(saved.passwordUpdatedLabel);
         }
@@ -237,8 +312,12 @@ function MainApp() {
         if (Array.isArray(saved.transactions)) {
           setTransactions(saved.transactions);
         }
-        if (Array.isArray(saved.notifications) && saved.notifications.length > 0) {
-          setNotifications(saved.notifications);
+        if (Array.isArray(saved.notifications)) {
+          setNotifications(
+            saved.notifications.filter(
+              (n) => n && !LEGACY_DEMO_NOTIFICATION_IDS.has(n.id)
+            )
+          );
         }
         if (saved.pendingOtpSession && typeof saved.pendingOtpSession === 'object') {
           setPendingOtpSession(saved.pendingOtpSession);
@@ -269,6 +348,7 @@ function MainApp() {
       existingNumbers,
       hasSeenInitialAddMeter,
       biometricEnabled,
+      remindersEnabled,
       passwordUpdatedLabel,
       meters,
       selectedMeterId,
@@ -284,6 +364,7 @@ function MainApp() {
     existingNumbers,
     hasSeenInitialAddMeter,
     biometricEnabled,
+    remindersEnabled,
     passwordUpdatedLabel,
     meters,
     selectedMeterId,
@@ -403,7 +484,9 @@ function MainApp() {
     setLastEmergencyReceipt(null);
     setUserPassword('');
     setBiometricEnabled(true);
+    setRemindersEnabled(true);
     setPasswordUpdatedLabel('Dernière modification récente');
+    triggeredLowAlertKeysRef.current.clear();
     setNotifications(createInitialNotifications());
     setRechargeMeterOverride(null);
     setSplashStep(1);
@@ -693,14 +776,12 @@ function MainApp() {
     setMeters((prev) =>
       prev.map((m) => {
         if (m.id !== updatedMeter.id) return m;
-        const currentBal =
-          parseFloat(String(m.balance || '0').replace(',', '.')) || 0;
-        const threshold = updatedMeter.alertThreshold ?? 10;
+        const threshold = updatedMeter.alertThreshold ?? 15;
         return {
           ...m,
           name: updatedMeter.name,
           alertThreshold: threshold,
-          status: currentBal <= threshold ? 'Faible' : 'Suffisant',
+          status: getMeterStatusInfo(m.balance).label,
         };
       })
     );
@@ -809,14 +890,12 @@ function MainApp() {
       setMeters((prev) =>
         prev.map((m) => {
           if (m.id !== target.id) return m;
-          const currentBal =
-            parseFloat(String(m.balance || '0').replace(',', '.')) || 0;
+          const currentBal = parseKwh(m.balance);
           const nextNum = currentBal + emergencyKwh;
-          const threshold = m.alertThreshold ?? 10;
           return {
             ...m,
             balance: nextNum.toFixed(1).replace('.', ','),
-            status: nextNum <= threshold ? 'Faible' : 'Suffisant',
+            status: getMeterStatusInfo(nextNum).label,
             hasActiveEmergencyCredit: true,
           };
         })
@@ -884,23 +963,25 @@ function MainApp() {
       status: 'success',
     };
 
-    // Met à jour le solde du compteur et recalcule son statut (Faible <= seuil, sinon Suffisant)
+    // Met à jour le solde du compteur et recalcule son statut (> 30 Suffisant, 15-30 Faible, < 15 Très faible)
     setMeters((prev) =>
       prev.map((m) => {
         if (m.id !== pendingPayment.meter.id) return m;
-        const currentBal = parseFloat(String(m.balance || '0').replace(',', '.')) || 0;
+        const currentBal = parseKwh(m.balance);
         const nextNum = currentBal + kwhNum;
         const updatedBal = nextNum.toFixed(1).replace('.', ',');
-        const threshold = m.alertThreshold ?? 10;
         return {
           ...m,
           balance: updatedBal,
-          status: nextNum <= threshold ? 'Faible' : 'Suffisant',
+          status: getMeterStatusInfo(nextNum).label,
           hasActiveEmergencyCredit: false,
         };
       })
     );
-    setTransactions((prev) => [receipt, ...prev]);
+    setTransactions((prev) => [
+      receipt,
+      ...prev.filter((tx) => tx.id !== pendingPayment.retryFromId),
+    ]);
     setNotifications((prev) => [
       {
         id: `notif-tx-${Date.now()}`,
@@ -945,6 +1026,133 @@ function MainApp() {
     setLastReceipt(receipt);
     setRoute('recharge_error');
   };
+
+  // Relancer la transmission après échec (bouton « Réessayer la transmission »)
+  const handleRetryTransmission = () => {
+    const fallbackMeter =
+      pendingPayment?.meter ||
+      meters.find((m) => m.id === lastReceipt?.meterId) ||
+      meters[0] || {
+        id: lastReceipt?.meterId || 'default',
+        name: lastReceipt?.meterName || 'Maison',
+        formattedNumber: lastReceipt?.meterFormattedNumber || '0000 0000 000',
+      };
+
+    setPendingPayment((prev) => ({
+      meter: prev?.meter || fallbackMeter,
+      amount: prev?.amount || lastReceipt?.amount || 5000,
+      methodId: prev?.methodId || 'wave',
+      methodLabel: prev?.methodLabel || lastReceipt?.methodLabel || 'Wave',
+      estimatedKwh: prev?.estimatedKwh || '38,5',
+      retryFromId: lastReceipt?.id || null,
+    }));
+    setPendingOutcome('success');
+    setRoute('recharge_processing');
+  };
+
+  // Notifications progressives automatiques par paliers : 15 kWh (1ère), 10 kWh (2ème), 5 kWh (3ème)
+  useEffect(() => {
+    if (!isHydrated || meters.length === 0) return;
+
+    const newAlerts = [];
+    const timeLabel = formatTimeNowHHMM();
+
+    meters.forEach((meter) => {
+      const kwh = parseKwh(meter.balance);
+
+      // Réinitialise les paliers déjà dépassés après une recharge
+      LOW_CREDIT_NOTIFICATION_STAGES.forEach((stageDef) => {
+        const key = `${meter.id}:stage-${stageDef.stage}`;
+        if (kwh > stageDef.threshold) {
+          triggeredLowAlertKeysRef.current.delete(key);
+        }
+      });
+
+      const triggeredStages = getTriggeredLowCreditStages(meter.balance);
+      triggeredStages.forEach((stageDef) => {
+        const key = `${meter.id}:stage-${stageDef.stage}`;
+        if (!triggeredLowAlertKeysRef.current.has(key)) {
+          triggeredLowAlertKeysRef.current.add(key);
+          newAlerts.push({
+            id: `notif-low-${meter.id}-s${stageDef.threshold}`,
+            type: 'low_credit',
+            severity: stageDef.severity,
+            alertStage: stageDef.stage,
+            category: 'alertes',
+            section: 'today',
+            unread: true,
+            hidden: false,
+            title: stageDef.title,
+            description: stageDef.buildDescription(meter.name, meter.balance),
+            timeLabel,
+            meterName: meter.name,
+            meterId: meter.id,
+          });
+        }
+      });
+    });
+
+    if (newAlerts.length > 0) {
+      setNotifications((prev) => {
+        const existingIds = new Set(prev.map((n) => n.id));
+        const toAdd = newAlerts
+          .filter((a) => !existingIds.has(a.id))
+          .sort((a, b) => b.alertStage - a.alertStage);
+        if (toAdd.length === 0) return prev;
+        // Envoie aussi une notification système pour le palier le plus critique nouvellement atteint
+        if (remindersEnabled && toAdd[0]) {
+          sendImmediateSystemNotification({
+            title: toAdd[0].title,
+            body: toAdd[0].description,
+            data: {
+              targetRoute: 'recharge',
+              meterId: toAdd[0].meterId,
+              meterName: toAdd[0].meterName,
+            },
+          });
+        }
+        return [...toAdd, ...prev];
+      });
+    }
+  }, [meters, isHydrated, remindersEnabled]);
+
+  // Demande la permission système une fois connecté à l'accueil et planifie les rappels hors application
+  useEffect(() => {
+    if (!isHydrated || !accountCreated || !remindersEnabled) return;
+    if (route === 'home' && !hasRequestedNotifPermRef.current) {
+      hasRequestedNotifPermRef.current = true;
+      requestNotificationPermission().then((perm) => {
+        if (perm.granted) {
+          syncBackgroundReminders(meters, true);
+        }
+      });
+    }
+  }, [isHydrated, accountCreated, remindersEnabled, route, meters]);
+
+  // Met à jour les rappels programmés en arrière-plan dès que les soldes des compteurs évoluent
+  useEffect(() => {
+    if (!isHydrated) return;
+    syncBackgroundReminders(meters, Boolean(accountCreated && remindersEnabled));
+  }, [isHydrated, accountCreated, remindersEnabled, meters]);
+
+  // Redirige directement vers l'écran cible lorsqu'on clique sur une notification du téléphone
+  useEffect(() => {
+    return subscribeToNotificationResponses((data) => {
+      if (!accountCreated) return;
+      if (data?.targetRoute === 'recharge') {
+        if (data.meterId) {
+          setSelectedMeterId(data.meterId);
+        }
+        setRoute('recharge');
+        return;
+      }
+      if (data?.targetRoute === 'notifications') {
+        setRoute('notifications');
+        return;
+      }
+      setRoute('home');
+    });
+  }, [accountCreated]);
 
   // Gestion native du bouton Retour Android (évite de fermer l'appli depuis un sous-écran)
   useEffect(() => {
@@ -1028,6 +1236,7 @@ function MainApp() {
         return (
           <LoginScreen
             expectedCode={userPassword || '1234'}
+            biometricEnabled={biometricEnabled}
             onSuccess={() => {
               setAccountCreated(true);
               setHasSeenInitialAddMeter(true);
@@ -1237,6 +1446,7 @@ function MainApp() {
         return (
           <RechargeTransmissionErrorScreen
             receipt={lastReceipt}
+            onRetry={handleRetryTransmission}
             onBackHome={() => setRoute('home')}
             topInset={topInset}
             bottomInset={bottomInset}
@@ -1276,6 +1486,11 @@ function MainApp() {
           <SettingsScreen
             biometricEnabled={biometricEnabled}
             onToggleBiometric={setBiometricEnabled}
+            remindersEnabled={remindersEnabled}
+            onToggleReminders={setRemindersEnabled}
+            primaryMeter={
+              meters.find((m) => m.id === selectedMeterId) || meters[0] || null
+            }
             passwordUpdatedLabel={passwordUpdatedLabel}
             onChangePasswordPress={() => setRoute('change_password')}
             onLogout={() => setRoute('login')}
@@ -1470,6 +1685,9 @@ function MainApp() {
             meters={meters}
             transactions={transactions}
             selectedMeterId={selectedMeterId}
+            unreadNotificationsCount={
+              notifications.filter((n) => !n.hidden && n.unread).length
+            }
             onSelectMeter={setSelectedMeterId}
             onOpenMeterDetail={(m) => handleOpenMeterDetail(m, 'home')}
             onAddMeterPress={handleOpenAddMeterFromHome}
@@ -1487,6 +1705,22 @@ function MainApp() {
     }
   };
 
+  const screenBgColor = isSplash
+    ? '#0047ab'
+    : isWhiteWaveScreen
+      ? '#ffffff'
+      : '#f5f7fa';
+
+  const renderedScreen = (
+    <ScreenTransitionView
+      routeKey={route}
+      transition={routeTransition}
+      backgroundColor={screenBgColor}
+    >
+      {renderScreen()}
+    </ScreenTransitionView>
+  );
+
   if (isWebDesktop) {
     return (
       <View style={styles.webBackdrop}>
@@ -1496,7 +1730,7 @@ function MainApp() {
             <Text style={styles.webResetText}>Rejouer depuis le début</Text>
           </Pressable>
         </View>
-        <View style={styles.phoneFrame}>{renderScreen()}</View>
+        <View style={styles.phoneFrame}>{renderedScreen}</View>
       </View>
     );
   }
@@ -1515,7 +1749,7 @@ function MainApp() {
       ]}
     >
       <StatusBar style={isSplash ? 'light' : 'dark'} />
-      {renderScreen()}
+      {renderedScreen}
     </View>
   );
 }

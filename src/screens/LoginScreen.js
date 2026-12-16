@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Image,
   Platform,
@@ -7,7 +7,12 @@ import {
   Text,
   View,
 } from 'react-native';
+import IconFingerprintOutline from '../../assets/icon-fingerprint-outline.svg';
 import NumericKeypad from '../components/NumericKeypad';
+import {
+  authenticateWithBiometrics,
+  getBiometricStatus,
+} from '../utils/biometricAuth';
 
 const logoDark = require('../../assets/logo-dark.png');
 
@@ -19,6 +24,7 @@ const logoDark = require('../../assets/logo-dark.png');
  */
 export default function LoginScreen({
   expectedCode = '1234',
+  biometricEnabled = true,
   onSuccess,
   onForgotPassword,
   topInset = 0,
@@ -26,13 +32,77 @@ export default function LoginScreen({
 }) {
   const [code, setCode] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
+  const [biometricStatus, setBiometricStatus] = useState({
+    available: false,
+    label: 'Empreinte ou Face ID',
+  });
+  const [isAuthenticatingBiometric, setIsAuthenticatingBiometric] =
+    useState(false);
   const resetTimerRef = useRef(null);
+  const autoPromptedRef = useRef(false);
+  const biometricBusyRef = useRef(false);
 
   useEffect(() => {
     return () => {
       if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
     };
   }, []);
+
+  const handleBiometricUnlock = useCallback(async () => {
+    if (!biometricEnabled || biometricBusyRef.current) return;
+    biometricBusyRef.current = true;
+    setIsAuthenticatingBiometric(true);
+    setErrorMessage('');
+
+    try {
+      const result = await authenticateWithBiometrics({
+        promptMessage: 'Déverrouiller WoyofalConnect',
+        cancelLabel: 'Utiliser le code',
+      });
+      if (result.success) {
+        onSuccess?.();
+      } else if (!result.cancelled && result.message) {
+        setErrorMessage(result.message);
+      }
+    } finally {
+      biometricBusyRef.current = false;
+      setIsAuthenticatingBiometric(false);
+    }
+  }, [biometricEnabled, onSuccess]);
+
+  useEffect(() => {
+    let mounted = true;
+    let autoTimer = null;
+
+    if (!biometricEnabled) {
+      setBiometricStatus({ available: false, label: 'Empreinte ou Face ID' });
+      return undefined;
+    }
+
+    getBiometricStatus().then((status) => {
+      if (!mounted) return;
+      setBiometricStatus(status);
+
+      // Sur mobile natif, propose automatiquement la biométrie à l'ouverture
+      if (
+        Platform.OS !== 'web' &&
+        status.available &&
+        !autoPromptedRef.current
+      ) {
+        autoPromptedRef.current = true;
+        autoTimer = setTimeout(() => {
+          if (mounted) {
+            handleBiometricUnlock();
+          }
+        }, 360);
+      }
+    });
+
+    return () => {
+      mounted = false;
+      if (autoTimer) clearTimeout(autoTimer);
+    };
+  }, [biometricEnabled, handleBiometricUnlock]);
 
   const verifyCode = (nextCode) => {
     const validCode = expectedCode || '1234';
@@ -128,6 +198,27 @@ export default function LoginScreen({
             </Text>
           ) : null}
         </View>
+
+        {biometricEnabled && biometricStatus.available && (
+          <Pressable
+            onPress={handleBiometricUnlock}
+            disabled={isAuthenticatingBiometric}
+            hitSlop={8}
+            style={({ pressed }) => [
+              styles.biometricBtn,
+              (pressed || isAuthenticatingBiometric) && styles.biometricBtnPressed,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={`Déverrouiller par ${biometricStatus.label}`}
+          >
+            <IconFingerprintOutline width={18} height={18} />
+            <Text style={styles.biometricBtnText}>
+              {isAuthenticatingBiometric
+                ? 'Vérification…'
+                : biometricStatus.label}
+            </Text>
+          </Pressable>
+        )}
       </View>
 
       {/* Clavier numérique partagé (identique à la page Inscription) */}
@@ -222,6 +313,29 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     color: '#dc2626',
     textAlign: 'center',
+  },
+  biometricBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: '#e8f0fe',
+    borderWidth: 1,
+    borderColor: '#bfdbfe',
+  },
+  biometricBtnPressed: {
+    opacity: 0.72,
+  },
+  biometricBtnText: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontWeight: '600',
+    fontSize: 13,
+    lineHeight: 17,
+    color: '#0047ab',
+    includeFontPadding: false,
   },
   bottomLinkBtn: {
     minHeight: 32,

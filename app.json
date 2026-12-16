@@ -4,6 +4,7 @@
     "slug": "woyofal-connect",
     "owner": "moussapouye",
     "version": "1.0.0",
+    "icon": "./assets/app-icon.png",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0047ab",
@@ -16,18 +17,33 @@
     },
     "android": {
       "package": "com.woyofalconnect.app",
-      "versionCode": 3,
+      "versionCode": 5,
       "softwareKeyboardLayoutMode": "pan",
       "adaptiveIcon": {
-        "backgroundColor": "#0047ab"
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#ffffff"
       }
     },
     "web": {
-      "bundler": "metro"
+      "bundler": "metro",
+      "favicon": "./assets/favicon.png"
     },
     "plugins": [
       "expo-status-bar",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Autoriser Woyofal Connect à utiliser Face ID pour déverrouiller votre compte."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/app-icon.png",
+          "color": "#0047ab"
+        }
+      ]
     ],
     "extra": {
       "eas": {

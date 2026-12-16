@@ -69,25 +69,25 @@ const VARIANT_CONFIG = {
   },
   // Property 1=filtre_filtre_active (662:6532)
   filtreActive: {
-    height: 42,
+    height: 36,
     container: {
       backgroundColor: '#0047AB',
       borderWidth: 0,
       borderColor: 'transparent',
       opacity: 1,
     },
-    text: { color: '#FFFFFF' },
+    text: { color: '#FFFFFF', fontSize: 14, lineHeight: 18 },
   },
   // Property 1=btn_filtre_desactive (662:6534)
   filtreDesactive: {
-    height: 42,
+    height: 36,
     container: {
       backgroundColor: '#E3E8EF',
       borderWidth: 0,
       borderColor: 'transparent',
       opacity: 1,
     },
-    text: { color: '#0047AB' },
+    text: { color: '#0047AB', fontSize: 14, lineHeight: 18 },
   },
   // Property 1=btn_prix-active (741:14922)
   prixActive: {
@@ -147,6 +147,7 @@ const VARIANT_CONFIG = {
 };
 
 const BADGE_VARIANTS = new Set(['suffisant', 'faible', 'insuffisant']);
+const FILTER_VARIANTS = new Set(['filtreActive', 'filtreDesactive']);
 
 /**
  * Composant de référence « Bouton » (Figma UI KIT — node 649:6213)
@@ -173,6 +174,7 @@ export default function BoutonPrincipal({
   style,
 }) {
   const isBadge = BADGE_VARIANTS.has(variant);
+  const isFilter = FILTER_VARIANTS.has(variant);
   const isDisabled = !isBadge && (disabled || variant === 'desactive');
   const isInteractionBlocked = isDisabled || loading;
   const resolved = isDisabled
@@ -182,8 +184,8 @@ export default function BoutonPrincipal({
 
   const lockedShape = {
     height: resolved.height,
-    paddingHorizontal: compact ? 14 : isBadge ? 18 : 30,
-    paddingVertical: isBadge ? 6 : 10,
+    paddingHorizontal: compact ? 14 : isBadge || isFilter ? 18 : 30,
+    paddingVertical: isBadge || isFilter ? 6 : 10,
     borderRadius: 30,
   };
 

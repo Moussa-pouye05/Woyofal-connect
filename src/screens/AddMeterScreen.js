@@ -10,6 +10,8 @@ import {
   View,
 } from 'react-native';
 import { formatMeterNumber } from '../utils/formatters';
+import { getMeterStatusInfo } from '../utils/meterStatus';
+import IconChevronLeftBlue from '../../assets/icon-chevron-left-blue.svg';
 import BoutonPrincipal from '../components/BoutonPrincipal';
 
 const PRESET_NAMES = ['Maison', 'Boutique', 'Parent'];
@@ -97,8 +99,7 @@ export default function AddMeterScreen({
       : isSecondMeterLowDemo
         ? '5'
         : '45,4';
-    const initialStatus =
-      isZeroBalanceDemo || isSecondMeterLowDemo ? 'Faible' : 'Suffisant';
+    const initialStatus = getMeterStatusInfo(initialBalance).label;
 
     onAddMeter({
       id: `${meterDigits}-${Date.now()}`,
@@ -132,7 +133,7 @@ export default function AddMeterScreen({
             accessibilityRole="button"
             accessibilityLabel="Retour"
           >
-            <Text style={styles.backChevron}>‹</Text>
+            <IconChevronLeftBlue width={24} height={24} />
           </Pressable>
 
           {showSkip && !isDuplicate ? (
@@ -309,12 +310,6 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     justifyContent: 'center',
   },
-  backChevron: {
-    fontFamily: 'PlusJakartaSans_400Regular',
-    fontSize: 32,
-    lineHeight: 36,
-    color: '#0047ab',
-  },
   skipBtn: {
     minWidth: 88,
     height: 48,
@@ -326,6 +321,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     fontSize: 13,
     color: '#0047ab',
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
   skipPlaceholder: {
     width: 48,

@@ -12,7 +12,7 @@ import BoutonPrincipal from './BoutonPrincipal';
 
 const logoWave = require('../../assets/payment-wave.png');
 const logoOrangeMoney = require('../../assets/payment-orange-money.png');
-const logoKodo = require('../../assets/payment-kodo.png');
+const logoYas = require('../../assets/payment-yas.png');
 
 const PAYMENT_METHODS = [
   {
@@ -28,10 +28,10 @@ const PAYMENT_METHODS = [
     logoStyle: { width: 47, height: 32, borderRadius: 8 },
   },
   {
-    id: 'kodo',
-    label: 'Kodo',
-    logo: logoKodo,
-    logoStyle: { width: 48, height: 13 },
+    id: 'yas',
+    label: 'Yas',
+    logo: logoYas,
+    logoStyle: { width: 44, height: 44, borderRadius: 10 },
   },
 ];
 

@@ -1,10 +1,15 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import NavHome from '../../assets/nav-home.svg';
+import NavHomeActive from '../../assets/nav-home.svg';
+import NavHomeInactive from '../../assets/nav-home-inactive.svg';
 import NavMeterOuter from '../../assets/nav-meter-outer.svg';
+import NavMeterOuterActive from '../../assets/nav-meter-outer-active.svg';
 import NavMeterNeedle from '../../assets/nav-meter-needle.svg';
+import NavMeterNeedleActive from '../../assets/nav-meter-needle-active.svg';
 import NavActivity from '../../assets/nav-activity.svg';
+import NavActivityActive from '../../assets/nav-activity-active.svg';
 import NavSettings from '../../assets/nav-settings.svg';
+import NavSettingsActive from '../../assets/nav-settings-active.svg';
 
 /**
  * Barre de navigation inférieure à 4 onglets (Figma 374:12456 / 374:12505)
@@ -15,26 +20,35 @@ export default function BottomNavBar({
   onSelectTab,
   bottomInset = 0,
 }) {
+  const isHomeActive = activeTab === 'accueil';
+  const isMetersActive = activeTab === 'compteurs';
+  const isActivityActive = activeTab === 'activite';
+  const isSettingsActive = activeTab === 'parametres';
+
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(bottomInset, 10) }]}>
       <Pressable
         onPress={() => onSelectTab?.('accueil')}
         style={styles.tab}
         accessibilityRole="tab"
-        accessibilityState={{ selected: activeTab === 'accueil' }}
+        accessibilityState={{ selected: isHomeActive }}
       >
         <View
           style={[
             styles.iconWrap,
-            activeTab === 'accueil' && styles.iconWrapActive,
+            isHomeActive && styles.iconWrapActive,
           ]}
         >
-          <NavHome width={23.67} height={21.5} />
+          {isHomeActive ? (
+            <NavHomeActive width={23.67} height={21.5} />
+          ) : (
+            <NavHomeInactive width={23.67} height={21.5} />
+          )}
         </View>
         <Text
           style={[
             styles.label,
-            activeTab === 'accueil' && styles.labelActive,
+            isHomeActive && styles.labelActive,
           ]}
         >
           Accueil
@@ -45,25 +59,33 @@ export default function BottomNavBar({
         onPress={() => onSelectTab?.('compteurs')}
         style={styles.tab}
         accessibilityRole="tab"
-        accessibilityState={{ selected: activeTab === 'compteurs' }}
+        accessibilityState={{ selected: isMetersActive }}
       >
         <View
           style={[
             styles.iconWrap,
-            activeTab === 'compteurs' && styles.iconWrapActive,
+            isMetersActive && styles.iconWrapActive,
           ]}
         >
           <View style={styles.meterIconBox}>
-            <NavMeterOuter width={22} height={17} />
+            {isMetersActive ? (
+              <NavMeterOuterActive width={22} height={17} />
+            ) : (
+              <NavMeterOuter width={22} height={17} />
+            )}
             <View style={styles.meterNeedleOverlay}>
-              <NavMeterNeedle width={6.61} height={8.46} />
+              {isMetersActive ? (
+                <NavMeterNeedleActive width={6.61} height={8.46} />
+              ) : (
+                <NavMeterNeedle width={6.61} height={8.46} />
+              )}
             </View>
           </View>
         </View>
         <Text
           style={[
             styles.label,
-            activeTab === 'compteurs' && styles.labelActive,
+            isMetersActive && styles.labelActive,
           ]}
         >
           Compteurs
@@ -74,20 +96,24 @@ export default function BottomNavBar({
         onPress={() => onSelectTab?.('activite')}
         style={styles.tab}
         accessibilityRole="tab"
-        accessibilityState={{ selected: activeTab === 'activite' }}
+        accessibilityState={{ selected: isActivityActive }}
       >
         <View
           style={[
             styles.iconWrap,
-            activeTab === 'activite' && styles.iconWrapActive,
+            isActivityActive && styles.iconWrapActive,
           ]}
         >
-          <NavActivity width={33.22} height={19.8} />
+          {isActivityActive ? (
+            <NavActivityActive width={33.22} height={19.8} />
+          ) : (
+            <NavActivity width={33.22} height={19.8} />
+          )}
         </View>
         <Text
           style={[
             styles.label,
-            activeTab === 'activite' && styles.labelActive,
+            isActivityActive && styles.labelActive,
           ]}
         >
           Activité
@@ -98,20 +124,24 @@ export default function BottomNavBar({
         onPress={() => onSelectTab?.('parametres')}
         style={styles.tab}
         accessibilityRole="tab"
-        accessibilityState={{ selected: activeTab === 'parametres' }}
+        accessibilityState={{ selected: isSettingsActive }}
       >
         <View
           style={[
             styles.iconWrap,
-            activeTab === 'parametres' && styles.iconWrapActive,
+            isSettingsActive && styles.iconWrapActive,
           ]}
         >
-          <NavSettings width={22} height={22} />
+          {isSettingsActive ? (
+            <NavSettingsActive width={22} height={22} />
+          ) : (
+            <NavSettings width={22} height={22} />
+          )}
         </View>
         <Text
           style={[
             styles.label,
-            activeTab === 'parametres' && styles.labelActive,
+            isSettingsActive && styles.labelActive,
           ]}
         >
           Paramètres

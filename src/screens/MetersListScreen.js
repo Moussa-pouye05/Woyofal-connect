@@ -16,12 +16,7 @@ import BottomNavBar from '../components/BottomNavBar';
 import BoutonPrincipal from '../components/BoutonPrincipal';
 import MeterStatusBadge from '../components/MeterStatusBadge';
 import { formatFcfa } from '../utils/formatters';
-
-const DEFAULT_LOW_THRESHOLD = 10;
-
-function parseKwh(balanceStr) {
-  return parseFloat(String(balanceStr ?? '0').replace(',', '.')) || 0;
-}
+import { getMeterStatusInfo } from '../utils/meterStatus';
 
 function normalizeText(value) {
   return String(value ?? '')
@@ -80,10 +75,13 @@ export default function MetersListScreen({
       .filter(Boolean);
 
     return meters.filter((meter) => {
-      const threshold = meter.alertThreshold ?? DEFAULT_LOW_THRESHOLD;
-      const isLow =
-        meter.status === 'Faible' || parseKwh(meter.balance) <= threshold;
-      const statusLabel = isLow ? 'faible credit faible' : 'suffisant';
+      const statusInfo = getMeterStatusInfo(meter.balance);
+      const statusLabel =
+        statusInfo.level === 'very_low'
+          ? 'tres faible faible critique'
+          : statusInfo.level === 'low'
+            ? 'faible credit faible'
+            : 'suffisant';
       const digits = String(meter.formattedNumber ?? '').replace(/\D/g, '');
       const hay = normalizeText(
         [meter.name, meter.formattedNumber, digits, meter.balance, statusLabel].join(' | ')
@@ -165,10 +163,7 @@ export default function MetersListScreen({
         ) : (
           <View style={styles.cardsList}>
             {filteredMeters.map((meter) => {
-              const threshold = meter.alertThreshold ?? DEFAULT_LOW_THRESHOLD;
-              const isLow =
-                meter.status === 'Faible' ||
-                parseKwh(meter.balance) <= threshold;
+              const statusInfo = getMeterStatusInfo(meter.balance);
               const isShop = isShopMeterName(meter.name);
               const lastTx = lastRechargeByMeterId[meter.id];
 
@@ -203,7 +198,7 @@ export default function MetersListScreen({
                     </View>
 
                     <View style={styles.cardRight}>
-                      <MeterStatusBadge isLow={isLow} />
+                      <MeterStatusBadge level={statusInfo.level} />
                       <IconChevronRightBlue width={16} height={16} />
                     </View>
                   </View>

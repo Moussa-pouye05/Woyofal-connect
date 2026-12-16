@@ -10,6 +10,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import IconChevronLeftBlue from '../../assets/icon-chevron-left-blue.svg';
 import PaymentMethodBottomSheet from '../components/PaymentMethodBottomSheet';
 import BoutonPrincipal from '../components/BoutonPrincipal';
 import { formatFcfa } from '../utils/formatters';
@@ -109,7 +110,7 @@ export default function RechargeScreen({
               accessibilityRole="button"
               accessibilityLabel="Retour"
             >
-              <Text style={styles.backChevron}>‹</Text>
+              <IconChevronLeftBlue width={24} height={24} />
             </Pressable>
             <Text style={styles.headerTitle}>Recharger</Text>
           </View>
@@ -262,18 +263,14 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     justifyContent: 'center',
   },
-  backChevron: {
-    fontFamily: 'PlusJakartaSans_400Regular',
-    fontSize: 32,
-    lineHeight: 36,
-    color: '#0047ab',
-  },
   headerTitle: {
     fontFamily: 'PlusJakartaSans_600SemiBold',
     fontWeight: '600',
     fontSize: 18,
-    lineHeight: 26,
+    lineHeight: 24,
     color: '#0a2463',
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
   meterCard: {
     width: '100%',

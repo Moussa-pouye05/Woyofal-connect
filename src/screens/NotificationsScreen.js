@@ -2,7 +2,9 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import IconBolt from '../../assets/icon-bolt.svg';
 import IconChevronLeftBlue from '../../assets/icon-chevron-left-blue.svg';
+import BottomSheetModal from '../components/BottomSheetModal';
 import BoutonPrincipal from '../components/BoutonPrincipal';
+import { formatFcfa } from '../utils/formatters';
 
 const FILTERS = [
   { id: 'toutes', label: 'Toutes' },
@@ -70,6 +72,7 @@ export default function NotificationsScreen({
   bottomInset = 0,
 }) {
   const [activeFilter, setActiveFilter] = useState('toutes');
+  const [selectedNotification, setSelectedNotification] = useState(null);
 
   const visibleNotifications = useMemo(() => {
     return notifications.filter((item) => {
@@ -180,7 +183,7 @@ export default function NotificationsScreen({
                     key={item.id}
                     onPress={() => {
                       onMarkOneRead?.(item.id);
-                      onPressNotification?.(item);
+                      setSelectedNotification({ ...item, unread: false });
                     }}
                     style={({ pressed }) => [
                       styles.card,
@@ -255,6 +258,163 @@ export default function NotificationsScreen({
           ))
         )}
       </ScrollView>
+
+      {/* Open Overlay · Détail de la notification (sans redirection vers Activité) */}
+      <BottomSheetModal
+        visible={Boolean(selectedNotification)}
+        onClose={() => setSelectedNotification(null)}
+        animationMode="dissolve"
+        backdropAccessibilityLabel="Fermer le détail de la notification"
+        sheetStyle={[
+          styles.detailSheet,
+          { paddingBottom: Math.max(bottomInset + 20, 28) },
+        ]}
+      >
+        {selectedNotification ? (
+          <>
+            <View style={styles.detailHeaderRow}>
+              <Text style={styles.detailHeaderLabel}>
+                Détail de la notification
+              </Text>
+              <Pressable
+                onPress={() => setSelectedNotification(null)}
+                hitSlop={12}
+                style={styles.detailCloseBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Fermer"
+              >
+                <Text style={styles.detailCloseText}>×</Text>
+              </Pressable>
+            </View>
+
+            <View style={styles.detailHero}>
+              <NotificationIcon
+                type={selectedNotification.type}
+                severity={selectedNotification.severity}
+              />
+              <View
+                style={[
+                  styles.detailCategoryPill,
+                  selectedNotification.type === 'recharge'
+                    ? styles.detailPillSuccess
+                    : selectedNotification.severity === 'critical'
+                      ? styles.detailPillCritical
+                      : styles.detailPillAlert,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.detailCategoryText,
+                    selectedNotification.type === 'recharge'
+                      ? styles.detailPillTextSuccess
+                      : selectedNotification.severity === 'critical'
+                        ? styles.detailPillTextCritical
+                        : styles.detailPillTextAlert,
+                  ]}
+                >
+                  {selectedNotification.type === 'recharge'
+                    ? 'Recharge'
+                    : selectedNotification.type === 'emergency'
+                      ? 'Crédit d’urgence'
+                      : 'Alerte crédit'}
+                </Text>
+              </View>
+              <Text style={styles.detailTitle}>
+                {selectedNotification.title}
+              </Text>
+              <Text style={styles.detailMessage}>
+                {selectedNotification.description}
+              </Text>
+            </View>
+
+            <View style={styles.detailMetaCard}>
+              {selectedNotification.meterName ? (
+                <View style={styles.detailMetaRow}>
+                  <Text style={styles.detailMetaLabel}>Compteur</Text>
+                  <Text style={styles.detailMetaValue}>
+                    {selectedNotification.meterName}
+                  </Text>
+                </View>
+              ) : null}
+
+              {selectedNotification.amount ? (
+                <View style={styles.detailMetaRow}>
+                  <Text style={styles.detailMetaLabel}>Montant</Text>
+                  <Text style={styles.detailMetaValue}>
+                    {formatFcfa(selectedNotification.amount)} FCFA
+                  </Text>
+                </View>
+              ) : null}
+
+              {selectedNotification.kwhAdded ? (
+                <View style={styles.detailMetaRow}>
+                  <Text style={styles.detailMetaLabel}>Énergie créditée</Text>
+                  <Text style={styles.detailMetaValue}>
+                    +{selectedNotification.kwhAdded} kWh
+                  </Text>
+                </View>
+              ) : null}
+
+              {selectedNotification.methodLabel ? (
+                <View style={styles.detailMetaRow}>
+                  <Text style={styles.detailMetaLabel}>Moyen</Text>
+                  <Text style={styles.detailMetaValue}>
+                    {selectedNotification.methodLabel}
+                  </Text>
+                </View>
+              ) : null}
+
+              {selectedNotification.referenceId ? (
+                <View style={styles.detailMetaRow}>
+                  <Text style={styles.detailMetaLabel}>Référence</Text>
+                  <Text style={styles.detailMetaValue}>
+                    {selectedNotification.referenceId}
+                  </Text>
+                </View>
+              ) : null}
+
+              <View style={styles.detailMetaRow}>
+                <Text style={styles.detailMetaLabel}>Reçue</Text>
+                <Text style={styles.detailMetaValue}>
+                  {selectedNotification.section === 'yesterday'
+                    ? `Hier · ${selectedNotification.timeLabel}`
+                    : `Aujourd’hui · ${selectedNotification.timeLabel}`}
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.detailActionsCol}>
+              {selectedNotification.type === 'low_credit' ? (
+                <>
+                  <BoutonPrincipal
+                    label={`Recharger ${selectedNotification.meterName || 'le compteur'}`}
+                    variant="principal"
+                    fullWidth
+                    onPress={() => {
+                      const target = selectedNotification;
+                      setSelectedNotification(null);
+                      onPressRechargeAction?.(target);
+                    }}
+                  />
+                  <BoutonPrincipal
+                    label="Fermer"
+                    variant="secondaire"
+                    fullWidth
+                    onPress={() => setSelectedNotification(null)}
+                  />
+                </>
+              ) : (
+                <BoutonPrincipal
+                  label="Fermer"
+                  variant="principal"
+                  fullWidth
+                  onPress={() => setSelectedNotification(null)}
+                />
+              )}
+            </View>
+          </>
+        ) : null}
+      </BottomSheetModal>
     </View>
   );
 }
@@ -492,5 +652,118 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.78,
+  },
+  detailSheet: {
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    gap: 16,
+  },
+  detailHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  detailHeaderLabel: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontWeight: '700',
+    fontSize: 16,
+    lineHeight: 22,
+    color: '#0a2463',
+  },
+  detailCloseBtn: {
+    width: 36,
+    height: 36,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
+  detailCloseText: {
+    fontFamily: 'PlusJakartaSans_400Regular',
+    fontSize: 28,
+    lineHeight: 30,
+    color: '#64748b',
+  },
+  detailHero: {
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 6,
+  },
+  detailCategoryPill: {
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+  },
+  detailPillSuccess: {
+    backgroundColor: '#dcfce7',
+  },
+  detailPillAlert: {
+    backgroundColor: '#fef3c7',
+  },
+  detailPillCritical: {
+    backgroundColor: '#fee2e2',
+  },
+  detailCategoryText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontWeight: '700',
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  detailPillTextSuccess: {
+    color: '#15803d',
+  },
+  detailPillTextAlert: {
+    color: '#92400e',
+  },
+  detailPillTextCritical: {
+    color: '#dc2626',
+  },
+  detailTitle: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontWeight: '700',
+    fontSize: 18,
+    lineHeight: 24,
+    color: '#0a2463',
+    textAlign: 'center',
+  },
+  detailMessage: {
+    fontFamily: 'PlusJakartaSans_400Regular',
+    fontSize: 14,
+    lineHeight: 21,
+    color: '#475569',
+    textAlign: 'center',
+  },
+  detailMetaCard: {
+    width: '100%',
+    backgroundColor: '#f8fafc',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 14,
+    padding: 14,
+    gap: 10,
+  },
+  detailMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  detailMetaLabel: {
+    fontFamily: 'PlusJakartaSans_400Regular',
+    fontSize: 13,
+    lineHeight: 18,
+    color: '#64748b',
+  },
+  detailMetaValue: {
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontWeight: '600',
+    fontSize: 13,
+    lineHeight: 18,
+    color: '#0a2463',
+    textAlign: 'right',
+    fontVariant: ['tabular-nums'],
+  },
+  detailActionsCol: {
+    width: '100%',
+    gap: 10,
   },
 });

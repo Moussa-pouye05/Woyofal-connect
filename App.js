@@ -718,39 +718,6 @@ function MainApp() {
     setRoute('recharge');
   };
 
-  const handleNotificationPress = (notif) => {
-    if (!notif) return;
-    if (notif.type === 'low_credit') {
-      handleNotificationRecharge(notif);
-      return;
-    }
-    if (notif.type === 'recharge') {
-      setRoute('activity');
-      return;
-    }
-    if (notif.type === 'emergency') {
-      const targetName = notif.meterName || 'Maison';
-      const matched = meters.find(
-        (m) =>
-          String(m.name || '').trim().toLowerCase() === targetName.toLowerCase()
-      );
-      if (
-        !lastEmergencyReceipt ||
-        String(lastEmergencyReceipt.meterName || '').toLowerCase() !==
-          targetName.toLowerCase()
-      ) {
-        setLastEmergencyReceipt({
-          meterId: matched?.id || 'notif-maison',
-          meterName: matched?.name || targetName,
-          meterFormattedNumber: matched?.formattedNumber || '0425 8891 023',
-          dateLabel: 'Hier à 18:40',
-          referenceId: 'TC-455888',
-        });
-      }
-      setRoute('emergency_credit_success');
-    }
-  };
-
   const handleSelectTab = (tabId) => {
     if (tabId === 'accueil') {
       setHomeInitialSearch('');
@@ -929,6 +896,9 @@ function MainApp() {
           description: `${target.name} · Votre crédit d’urgence a été activé à distance.`,
           timeLabel: formatTimeNowHHMM(),
           meterName: target.name,
+          kwhAdded: '5,0',
+          methodLabel: 'Activation à distance',
+          referenceId: emergencyReceipt.referenceId,
         },
         ...prev,
       ]);
@@ -994,6 +964,10 @@ function MainApp() {
         description: `${pendingPayment.meter.name} · ${String(pendingPayment.amount).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} FCFA (${kwhAddedLabel} kWh) chargés via ${pendingPayment.methodLabel}.`,
         timeLabel: formatTimeNowHHMM(),
         meterName: pendingPayment.meter.name,
+        amount: pendingPayment.amount,
+        kwhAdded: kwhAddedLabel,
+        methodLabel: pendingPayment.methodLabel,
+        referenceId: transactionId,
       },
       ...prev,
     ]);
@@ -1475,7 +1449,6 @@ function MainApp() {
               )
             }
             onPressRechargeAction={handleNotificationRecharge}
-            onPressNotification={handleNotificationPress}
             topInset={topInset}
             bottomInset={bottomInset}
           />

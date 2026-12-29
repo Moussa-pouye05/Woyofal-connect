@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   BackHandler,
@@ -53,6 +53,13 @@ import MeterInfoScreen from './src/screens/MeterInfoScreen';
 import LoginScreen from './src/screens/LoginScreen';
 import NotificationsScreen from './src/screens/NotificationsScreen';
 import TransactionSearchScreen from './src/screens/TransactionSearchScreen';
+import AdminPortalApp from './src/admin/AdminPortalApp';
+import {
+  isAdminAuthenticated,
+  isAdminPortalPath,
+  isProtectedAdminPath,
+  normalizePathname,
+} from './src/admin/adminAuth';
 import {
   clearPersistedState,
   loadPersistedState,
@@ -880,6 +887,7 @@ function MainApp() {
         referenceId: generateNumericId('TC'),
         type: 'emergency',
         status: 'success',
+        createdAt: Date.now(),
       };
       emergencyReceipt.referenceId = emergencyReceipt.id;
 
@@ -931,6 +939,7 @@ function MainApp() {
       dateLabel,
       transactionId,
       status: 'success',
+      createdAt: Date.now(),
     };
 
     // Met à jour le solde du compteur et recalcule son statut (> 30 Suffisant, 15-30 Faible, < 15 Très faible)
@@ -994,6 +1003,7 @@ function MainApp() {
       referenceId,
       manualToken: generateManualToken(),
       status: 'pending',
+      createdAt: Date.now(),
     };
 
     setTransactions((prev) => [receipt, ...prev]);
@@ -1727,6 +1737,17 @@ function MainApp() {
   );
 }
 
+function resolveSafeWebPath(rawPathname) {
+  const normalized = normalizePathname(rawPathname);
+  if (isProtectedAdminPath(normalized) && !isAdminAuthenticated()) {
+    if (typeof window !== 'undefined' && window.history?.replaceState) {
+      window.history.replaceState({}, '', '/');
+    }
+    return '/';
+  }
+  return normalized;
+}
+
 export default function App() {
   const [fontsLoaded] = useFonts({
     Inter_400Regular,
@@ -1738,11 +1759,61 @@ export default function App() {
     PlusJakartaSans_700Bold,
   });
 
+  const [webPath, setWebPath] = useState(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return '/';
+    return resolveSafeWebPath(window.location.pathname);
+  });
+
+  const navigateWebPath = useCallback((nextPath, options = {}) => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const target = resolveSafeWebPath(nextPath);
+    const current = normalizePathname(window.location.pathname);
+    if (current !== target) {
+      if (options.replace) {
+        window.history.replaceState({}, '', target);
+      } else {
+        window.history.pushState({}, '', target);
+      }
+    }
+    setWebPath(target);
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return undefined;
+    const handlePopState = () => {
+      setWebPath(resolveSafeWebPath(window.location.pathname));
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const isAdminRoute = Platform.OS === 'web' && isAdminPortalPath(webPath);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    document.title = isAdminRoute
+      ? 'WoyofalConnect • Portail Administrateur SENELEC'
+      : 'WoyofalConnect';
+  }, [isAdminRoute]);
+
   if (!fontsLoaded) {
     return (
-      <View style={styles.loadingFallback}>
+      <View
+        style={[
+          styles.loadingFallback,
+          isAdminRoute && { backgroundColor: '#0A2463' },
+        ]}
+      >
         <StatusBar style="light" />
       </View>
+    );
+  }
+
+  if (isAdminRoute) {
+    return (
+      <SafeAreaProvider>
+        <AdminPortalApp currentPath={webPath} onNavigate={navigateWebPath} />
+      </SafeAreaProvider>
     );
   }
 
